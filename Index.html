@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>House Keeping Dashboard v2.5.5</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --hk-bg: #F4F7FA; --hk-primary: #14569A; --hk-dark: #0D427B; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--hk-bg); color: #1E293B; }
+
+    .tab-btn.is-active {
+      background: var(--hk-primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, .14);
+    }
+
+    .kpi-card {
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px -12px rgba(15, 23, 42, .25);
+    }
+
+    .pill-btn { transition: all .15s ease; }
+    .pill-btn[data-rf="ALL"].is-active { background: var(--hk-primary); color: #fff; border-color: var(--hk-dark); }
+    .pill-btn[data-rf="TIMUR"].is-active { background: linear-gradient(135deg, #059669, #047857); color: #fff; border-color: #047857; }
+    .pill-btn[data-rf="BARAT"].is-active { background: linear-gradient(135deg, #0284C7, #0369A1); color: #fff; border-color: #0369A1; }
+    .pill-btn[data-rf="SELATAN"].is-active { background: linear-gradient(135deg, #D97706, #B45309); color: #fff; border-color: #B45309; }
+    .pill-btn[data-rf="EA"].is-active { background: linear-gradient(135deg, #EAB308, #CA8A04); color: #fff; border-color: #CA8A04; }
+    .pill-btn[data-rf="OO"].is-active { background: linear-gradient(135deg, #E11D48, #BE123C); color: #fff; border-color: #BE123C; }
+    .pill-btn[data-rf="EB"].is-active { background: linear-gradient(135deg, #7C3AED, #6D28D9); color: #fff; border-color: #6D28D9; }
+
+    .cfg-btn.is-selected {
+      background: var(--hk-primary) !important;
+      color: #fff !important;
+      border-color: var(--hk-primary) !important;
+      box-shadow: 0 0 0 2px rgba(20, 86, 154, .22);
+    }
+    @keyframes spin360 { to { transform: rotate(360deg); } }
+    .is-spinning svg { animation: spin360 .75s linear infinite; }
+    .sticky-col { position: sticky; left: 0; background: #F8FAFC; z-index: 10; }
+
+    .room-banner { background: var(--hk-primary); color: #fff; }
+    .room-thead { background: var(--hk-primary); color: #fff; }
+    .room-thead th { background: var(--hk-primary); color: #fff; }
+    .room-thead th.sticky-col { background: var(--hk-dark); color: #fff; }
+
+    .modal-sticky-head {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--hk-primary);
+      color: #fff;
+      border-radius: 0;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, .16);
+    }
+
+    @media print { header, #tab-settings, #toastWrap { display: none !important; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOGIN MODAL -->
+  <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
+      <div class="px-5 py-4 text-white" style="background: var(--hk-primary)">
+        <h2 class="text-base font-extrabold">House Keeping Login <span class="text-xs font-semibold opacity-90">v2.5.5</span></h2>
+        <p class="text-xs text-blue-100">Sesi tersimpan otomatis (tidak logout saat refresh)</p>
+      </div>
+      <form onsubmit="submitLogin(event)" class="p-5 space-y-3">
+        <input id="loginUser" type="text" required placeholder="Username (admin)" class="w-full px-3 py-2 text-sm rounded-xl border" />
+        <input id="loginPass" type="password" required placeholder="Password" class="w-full px-3 py-2 text-sm rounded-xl border" />
+        <p id="loginErrText" class="text-xs font-bold text-rose-600 hidden"></p>
+        <button id="loginBtn" type="submit" class="w-full py-2.5 rounded-xl text-white text-xs font-extrabold" style="background: var(--hk-primary)">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl text-white font-extrabold flex items-center justify-center" style="background: var(--hk-primary)">HK</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold">House Keeping Web App</h1>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-[#14569A] border border-blue-200">v2.5.5</span>
+          </div>
+          <p id="headerMeta" class="text-xs font-semibold text-slate-700 mt-0.5">Memuat...</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl border gap-1 overflow-x-auto">
+        <button onclick="switchTab('room_list')" id="tabBtn-room_list" class="tab-btn is-active px-3 py-1.5 rounded-lg text-xs font-bold">Room List</button>
+        <button onclick="switchTab('amenities')" id="tabBtn-amenities" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Amenities</button>
+        <button onclick="switchTab('inventory')" id="tabBtn-inventory" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Inventory</button>
+        <button onclick="switchTab('rekap')" id="tabBtn-rekap" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Rekap</button>
+        <button onclick="switchTab('settings')" id="tabBtn-settings" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Pengaturan</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <span id="userBadge" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 border">Guest</span>
+        <button id="refreshBtn" onclick="loadActiveSourceData()" title="Load Data Source Aktif (13:00 - 06:00 WIB)" class="p-2 rounded-xl border bg-white hover:bg-slate-50">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <button onclick="handleAuthBtn()" id="authBtn" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Login</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] w-full mx-auto px-4 py-4 space-y-4 flex-1">
+    <!-- 1. ROOM LIST -->
+    <section id="tab-room_list" class="space-y-3">
+      <div id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      <div id="kpiPantryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+      <div class="bg-white rounded-2xl p-3 border flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="setRoomFilter('ALL')" data-rf="ALL" class="pill-btn is-active px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold">Semua</button>
+          <button onclick="setRoomFilter('TIMUR')" data-rf="TIMUR" class="pill-btn px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-bold">Timur</button>
+          <button onclick="setRoomFilter('BARAT')" data-rf="BARAT" class="pill-btn px-3.5 py-1.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-800 text-xs font-bold">Barat</button>
+          <button onclick="setRoomFilter('SELATAN')" data-rf="SELATAN" class="pill-btn px-3.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-bold">Selatan</button>
+          <button onclick="setRoomFilter('EA')" data-rf="EA" class="pill-btn px-3.5 py-1.5 rounded-xl border border-yellow-300 bg-yellow-50 text-yellow-800 text-xs font-bold">E.A</button>
+          <button onclick="setRoomFilter('OO')" data-rf="OO" class="pill-btn px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs font-bold">O.O</button>
+          <button onclick="setRoomFilter('EB')" data-rf="EB" class="pill-btn px-3.5 py-1.5 rounded-xl border border-violet-200 bg-violet-50 text-violet-800 text-xs font-bold">E.B</button>
+          <span id="roomWindowBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">Jam Ready: 15:00-03:00 • Reset 06:10</span>
+        </div>
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border gap-1">
+          <button onclick="setRoomView('compact')" id="btnViewCompact" class="px-3 py-1 rounded-lg text-xs font-bold bg-white shadow">Compact View</button>
+          <button onclick="setRoomView('card')" id="btnViewCard" class="px-3 py-1 rounded-lg text-xs font-bold">Card View</button>
+        </div>
+      </div>
+
+      <div id="roomCompactWrap" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
+          <div class="px-4 py-2.5 room-banner border-b text-xs font-extrabold flex items-center justify-between">
+            <span>Sisi Kiri (A:F)</span>
+            <span class="text-[11px] font-semibold opacity-90">Ref Room List</span>
+          </div>
+          <table class="w-full text-xs">
+            <thead class="room-thead border-b sticky top-0">
+              <tr>
+                <th class="p-2 sticky-col">No Kamar</th>
+                <th class="p-2 text-left">Nama Tamu</th>
+                <th class="p-2 text-center">Avl</th>
+                <th class="p-2 text-center">EB</th>
+                <th class="p-2 text-center">Room Status</th>
+              </tr>
+            </thead>
+            <tbody id="roomLeftBody" class="divide-y"></tbody>
+          </table>
+        </div>
+        <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
+          <div class="px-4 py-2.5 room-banner border-b text-xs font-extrabold flex items-center justify-between">
+            <span>Sisi Kanan (G:L)</span>
+            <span class="text-[11px] font-semibold opacity-90">Ref Room List</span>
+          </div>
+          <table class="w-full text-xs">
+            <thead class="room-thead border-b sticky top-0">
+              <tr>
+                <th class="p-2 sticky-col">No Kamar</th>
+                <th class="p-2 text-left">Nama Tamu</th>
+                <th class="p-2 text-center">Avl</th>
+                <th class="p-2 text-center">EB</th>
+                <th class="p-2 text-center">Room Status</th>
+              </tr>
+            </thead>
+            <tbody id="roomRightBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="roomCardWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- 2. AMENITIES -->
+    <section id="tab-amenities" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">Pantry Stock Amenities</h2>
+            <p id="amenitiesDateInfo" class="text-[11px] font-semibold text-slate-600">Tanggal hari ini, 30 December 2026</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openCheckStockModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Check Stock Amenities</button>
+            <button onclick="openUpdateStockModal()" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Update Stock Amenities</button>
+          </div>
+        </div>
+        <div id="pantryButtons" class="flex flex-wrap gap-1.5"></div>
+        <div class="overflow-x-auto border rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="room-thead border-b">
+              <tr>
+                <th class="p-2.5 text-left">Nama Item</th>
+                <th class="p-2.5 text-center">Sisa Item</th>
+                <th class="p-2.5 text-center">Item Masuk</th>
+                <th class="p-2.5 text-center">Item Tersedia</th>
+                <th class="p-2.5 text-center">Satuan</th>
+              </tr>
+            </thead>
+            <tbody id="pantryTableBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. INVENTORY -->
+    <section id="tab-inventory" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <h2 class="text-sm font-extrabold">Main Inventory</h2>
+        <div class="overflow-x-auto border rounded-xl max-h-[480px]">
+          <table class="w-full text-xs">
+            <thead class="bg-gradient-to-r from-sky-50 to-indigo-50 text-sky-950 border-b sticky top-0"><tr><th class="p-2 text-left">Nama Barang</th><th class="p-2">Quantity</th><th class="p-2">Satuan</th></tr></thead>
+            <tbody id="mainInvBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold">Stock Inventory</h2>
+          <button onclick="openStockMasukModal()" class="px-3.5 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Stock Masuk</button>
+        </div>
+        <div class="overflow-x-auto border rounded-xl max-h-[480px]">
+          <table class="w-full text-xs">
+            <thead class="bg-gradient-to-r from-amber-50 to-orange-50 text-amber-950 border-b sticky top-0"><tr><th class="p-2 text-left">Nama Item</th><th class="p-2">Stock Tersedia</th><th class="p-2">Satuan</th><th class="p-2">Status</th></tr></thead>
+            <tbody id="stockInvBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. REKAP -->
+    <section id="tab-rekap" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 border flex flex-wrap items-end gap-2 shadow-sm">
+        <div>
+          <label class="block text-[11px] font-bold">Periode</label>
+          <select id="rkMode" class="px-3 py-1.5 text-xs rounded-xl border">
+            <option value="harian">Harian</option><option value="mingguan">Mingguan</option><option value="bulanan">Bulanan</option>
+          </select>
+        </div>
+        <div><label class="block text-[11px] font-bold">Dari</label><input type="date" id="rkStart" class="px-3 py-1.5 text-xs rounded-xl border" /></div>
+        <div><label class="block text-[11px] font-bold">Sampai</label><input type="date" id="rkEnd" class="px-3 py-1.5 text-xs rounded-xl border" /></div>
+        <button onclick="loadRekap()" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Terapkan</button>
+        <button onclick="exportRekapCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Export Excel (CSV)</button>
+        <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Export PDF</button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border overflow-x-auto shadow-sm">
+          <h3 class="text-xs font-extrabold mb-2">Amenities Keluar (Refill Pantry)</h3>
+          <table class="w-full text-xs"><thead class="bg-emerald-50 text-emerald-950"><tr><th class="p-2">Tanggal</th><th class="p-2">Pantry</th><th class="p-2">Item</th><th class="p-2">Masuk</th></tr></thead><tbody id="rekapOutBody" class="divide-y"></tbody></table>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border overflow-x-auto shadow-sm">
+          <h3 class="text-xs font-extrabold mb-2">Stock Masuk (Stock Inventory)</h3>
+          <table class="w-full text-xs"><thead class="bg-sky-50 text-sky-950"><tr><th class="p-2">Tanggal</th><th class="p-2">Item</th><th class="p-2">Masuk</th><th class="p-2">Sesudah</th></tr></thead><tbody id="rekapInBody" class="divide-y"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PENGATURAN -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div>
+          <h3 class="text-sm font-extrabold">Tema Tampilan</h3>
+          <p class="text-[11px] text-slate-500">Versi Aplikasi: <b>v2.5.5</b></p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setTheme('ocean')" data-theme="ocean" class="cfg-btn px-3 py-1.5 rounded-xl border text-xs font-bold bg-white">Ocean Blue</button>
+          <button onclick="setTheme('emerald')" data-theme="emerald" class="cfg-btn px-3 py-1.5 rounded-xl border text-xs font-bold bg-white">Emerald</button>
+          <button onclick="setTheme('espresso')" data-theme="espresso" class="cfg-btn px-3 py-1.5 rounded-xl border text-xs font-bold bg-white">Espresso</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold">Source Data Guest List</h3>
+            <p class="text-[11px] text-slate-500">Load Data Source Aktif tunduk jam operasional 13:00 - 06:00 WIB (berhenti jam 06:00, tanpa bypass).</p>
+          </div>
+          <span id="activeConfigSummary" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#14569A]">Aktif: Dksrc1 • 2 Menit</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="selectSource('Dksrc1')" id="btnSrc1" class="cfg-btn px-3.5 py-2 rounded-xl border text-xs font-bold bg-white">Manual FO</button>
+          <button onclick="selectSource('Dksrc2')" id="btnSrc2" class="cfg-btn px-3.5 py-2 rounded-xl border text-xs font-bold bg-white">WebApp FO</button>
+          <button onclick="setIntervalSync(2)" data-iv="2" class="cfg-btn iv-btn px-3 py-2 rounded-xl border text-xs font-bold bg-white">2 Menit</button>
+          <button onclick="setIntervalSync(3)" data-iv="3" class="cfg-btn iv-btn px-3 py-2 rounded-xl border text-xs font-bold bg-white">3 Menit</button>
+          <button onclick="setIntervalSync(5)" data-iv="5" class="cfg-btn iv-btn px-3 py-2 rounded-xl border text-xs font-bold bg-white">5 Menit</button>
+          <button onclick="loadActiveSourceData()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Refresh / Load Data</button>
+        </div>
+        <form onsubmit="saveLabels(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t">
+          <input id="lblDksrc1" placeholder="Label Dksrc1" class="px-3 py-2 text-xs rounded-xl border" />
+          <input id="lblDksrc2" placeholder="Label Dksrc2" class="px-3 py-2 text-xs rounded-xl border" />
+          <button class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Simpan Label</button>
+        </form>
+      </div>
+
+      <div id="adminUserPanel" class="hidden bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold">Data User &amp; Dynamic Access List (Master User)</h3>
+          <button onclick="resetUserForm()" class="px-3 py-1 rounded-lg border text-xs font-bold">Reset Form</button>
+        </div>
+        <form onsubmit="saveUserForm(event)" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input id="uUsername" required placeholder="Username" class="px-3 py-2 text-xs rounded-xl border" />
+            <input id="uDisplay" required placeholder="Nama Tampil" class="px-3 py-2 text-xs rounded-xl border" />
+            <select id="uRole" class="px-3 py-2 text-xs rounded-xl border"><option>USER</option><option>STAFF</option><option>SUPERVISOR</option><option>ADMIN</option></select>
+            <select id="uMode" class="px-3 py-2 text-xs rounded-xl border"><option>READ</option><option>WRITE</option><option>READ-WRITE</option></select>
+            <input id="uPass" type="password" placeholder="Password (opsional saat edit)" class="px-3 py-2 text-xs rounded-xl border" />
+          </div>
+          <div id="accessMatrix" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+          <button class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Simpan User</button>
+        </form>
+
+        <div class="overflow-x-auto border rounded-xl">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-100">
+              <tr><th class="p-2 text-left">User</th><th class="p-2">Role</th><th class="p-2">Mode</th><th class="p-2 text-left">Access List</th><th class="p-2">Status</th><th class="p-2">Aksi</th></tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t bg-white py-2.5 px-4 text-[11px] text-slate-500 flex justify-between max-w-[1440px] w-full mx-auto">
+    <span>House Keeping Web App • v2.5.5</span>
+    <span>Backup 06:05 WIB • Reset 06:10 WIB</span>
+  </footer>
+
+  <!-- DYNAMIC FORM MODAL -->
+  <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden">
+      <div class="px-4 py-3 text-white flex justify-between items-center gap-3" style="background: var(--hk-primary)">
+        <div>
+          <h3 id="formModalTitle" class="text-sm font-extrabold leading-tight">Form</h3>
+          <p id="formModalSubtitle" class="text-[11px] text-white/90 font-semibold mt-0.5 hidden"></p>
+        </div>
+        <button onclick="closeFormModal()" class="w-7 h-7 rounded-full bg-white text-slate-900 font-bold shrink-0">✕</button>
+      </div>
+      <div id="formModalBody" class="p-0 max-h-[70vh] overflow-y-auto bg-white"></div>
+      <div class="px-4 py-3 border-t flex justify-end gap-2 bg-white">
+        <button onclick="closeFormModal()" class="px-3 py-2 rounded-xl border text-xs font-bold">Batal</button>
+        <button id="formModalSaveBtn" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-2xl">
+      <h4 class="text-sm font-extrabold">Konfirmasi</h4>
+      <p id="confirmMsg" class="text-xs text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirm()" class="px-3 py-1.5 rounded-xl border text-xs font-bold">Batal</button>
+        <button id="confirmOkBtn" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2"></div>
+
+  <script>
+    const APP_VERSION = 'v2.5.5';
+    const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbypXFvMYHK_E75Lso4nNMPU2VUBSCFh1S-9vvNDews6WThYddOj2EYfYSN6N01Ot8HP/exec';
+    const PANTRIES = ['Timur 1', 'Timur 2', 'Barat 1', 'Barat 3', 'Selatan 1', 'Selatan 2'];
+    const TOKEN_KEY = 'hk_session_token_v2';
+    const DEVICE_KEY = 'hk_device_id_v2';
+    const THEME_KEY = 'hk_theme_v2';
+    const SNAPSHOT_KEY = 'hk_snapshot_v255';
+
+    const STATE = {
+      token: '', deviceId: '', user: null, catalog: [], users: [],
+      data: { pantries: {}, masterAmenities: [], stockInventory: [], mainInventory: [], rooms: [] },
+      activeTab: 'room_list',
+      activeDate: '2026-12-30',
+      loadedTabs: {},
+      roomFilter: 'ALL', roomView: 'compact',
+      activePantry: 'Timur 1', activeSource: 'Dksrc1', syncInterval: 2,
+      activeTheme: 'ocean', syncTimer: null, rekapCache: { pantryOut: [], stockIn: [] }
+    };
+
+    function isAppsScriptEnv_() {
+      return typeof google !== 'undefined' && google.script && typeof google.script.run === 'object';
+    }
+
+    function formatTodayBanner_(dateKey) {
+      const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      if (m) {
+        const day = Number(m[3]);
+        const mon = months[Math.max(0, Math.min(11, Number(m[2]) - 1))];
+        const yr = m[1];
+        return `Tanggal hari ini, ${day} ${mon} ${yr}`;
+      }
+      return 'Tanggal hari ini, 30 December 2026';
+    }
+
+    function updateAmenitiesDateBanner_() {
+      const el = document.getElementById('amenitiesDateInfo');
+      if (el) el.textContent = formatTodayBanner_(STATE.activeDate);
+    }
+
+    function setModalHeader_(title, subtitle) {
+      document.getElementById('formModalTitle').textContent = title || 'Form';
+      const subEl = document.getElementById('formModalSubtitle');
+      if (subtitle) {
+        subEl.textContent = subtitle;
+        subEl.classList.remove('hidden');
+      } else {
+        subEl.textContent = '';
+        subEl.classList.add('hidden');
+      }
+    }
+
+    function formatHeaderMeta_(serverTime, sourceLabel) {
+      const m = String(serverTime || '').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      let dtText = serverTime || '';
+      if (m) {
+        const day = Number(m[3]);
+        const mon = months[Math.max(0, Math.min(11, Number(m[2]) - 1))];
+        const yr = m[1];
+        const hm = m[4];
+        dtText = `${day} ${mon} ${yr} ${hm}`;
+      }
+      return `${dtText} • <span class="text-[#14569A] font-bold">Source: ${sourceLabel}</span> • <span class="text-emerald-700 font-extrabold">${APP_VERSION}</span>`;
+    }
+
+    function toast(msg, type = 'info') {
+      const cls = type === 'error' ? 'bg-rose-700' : type === 'success' ? 'bg-emerald-700' : 'bg-slate-900';
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-lg ${cls}`;
+      el.textContent = msg;
+      document.getElementById('toastWrap').appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function setSpinning(on) { document.getElementById('refreshBtn').classList.toggle('is-spinning', Boolean(on)); }
+
+    function gs(fn, args, onOk, onErr) {
+      const callArgs = Array.isArray(args) ? args : [];
+
+      if (isAppsScriptEnv_()) {
+        google.script.run
+          .withSuccessHandler(res => onOk && onOk(res))
+          .withFailureHandler(err => {
+            const m = (err && err.message) || 'Gagal koneksi server';
+            if (onErr) onErr(m); else toast(m, 'error');
+          })[fn].apply(null, callArgs);
+        return;
+      }
+
+      if (!API_BASE_URL || API_BASE_URL.includes('GANTI_DEPLOYMENT_ID')) {
+        const m = 'API_BASE_URL belum diisi dengan URL /exec Apps Script.';
+        if (onErr) onErr(m); else toast(m, 'error');
+        return;
+      }
+
+      const readOnlyFns = ['getBootstrapData', 'getTabData', 'getRekapData', 'listUsers'];
+      const token = (fn === 'hkLogin') ? '' : (callArgs[0] || STATE.token || '');
+
+      const req = readOnlyFns.includes(fn)
+        ? fetch(`${API_BASE_URL}?api=1&action=${encodeURIComponent(fn)}&token=${encodeURIComponent(token)}&payload=${encodeURIComponent(JSON.stringify(callArgs))}`)
+            .then(r => r.json())
+        : fetch(API_BASE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: fn, token, args: callArgs })
+          }).then(r => r.json());
+
+      req
+        .then(res => onOk && onOk(res))
+        .catch(err => {
+          const m = (err && err.message) || 'Gagal koneksi API Apps Script';
+          if (onErr) onErr(m); else toast(m, 'error');
+        });
+    }
+
+    function saveSnapshot_() {
+      try {
+        const snap = {
+          kpi: STATE.data.kpi,
+          rooms: STATE.data.rooms,
+          pantries: STATE.data.pantries,
+          masterAmenities: STATE.data.masterAmenities,
+          stockInventory: STATE.data.stockInventory,
+          mainInventory: STATE.data.mainInventory,
+          activePantry: STATE.activePantry,
+          activeDate: STATE.activeDate
+        };
+        sessionStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snap));
+      } catch (_) {}
+    }
+
+    function loadSnapshot_() {
+      try {
+        const raw = sessionStorage.getItem(SNAPSHOT_KEY);
+        if (!raw) return false;
+        const snap = JSON.parse(raw);
+        if (!snap) return false;
+        STATE.data = Object.assign({}, STATE.data, snap);
+        if (snap.activePantry) STATE.activePantry = snap.activePantry;
+        if (snap.activeDate) STATE.activeDate = snap.activeDate;
+        updateAmenitiesDateBanner_();
+        if (snap.rooms && snap.rooms.length) renderRooms(snap.rooms);
+        if (snap.kpi) renderKpi(snap.kpi);
+        renderPantryButtons();
+        renderPantryTable();
+        renderInventory(snap.mainInventory || [], snap.stockInventory || []);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function openConfirm(msg, onYes) {
+      document.getElementById('confirmMsg').textContent = msg;
+      document.getElementById('confirmOkBtn').onclick = () => { closeConfirm(); onYes(); };
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeConfirm() { const m = document.getElementById('confirmModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function clearZeroOnFocus(inp) {
+      if (String(inp.value).trim() === '0' || Number(inp.value) === 0) inp.value = '';
+      else inp.select();
+    }
+    function restoreZeroOnBlur(inp, afterFn) {
+      if (String(inp.value).trim() === '') inp.value = '0';
+      if (typeof afterFn === 'function') afterFn(inp);
+    }
+
+    function setTheme(name) {
+      const p = { ocean: ['#14569A', '#0D427B', '#F4F7FA'], emerald: ['#15803D', '#166534', '#F3F8F5'], espresso: ['#6B4423', '#4E3018', '#F7F4F1'] }[name] || ['#14569A', '#0D427B', '#F4F7FA'];
+      STATE.activeTheme = name;
+      document.documentElement.style.setProperty('--hk-primary', p[0]);
+      document.documentElement.style.setProperty('--hk-dark', p[1]);
+      document.documentElement.style.setProperty('--hk-bg', p[2]);
+      document.querySelectorAll('[data-theme]').forEach(btn => btn.classList.toggle('is-selected', btn.dataset.theme === name));
+      try { localStorage.setItem(THEME_KEY, name); } catch (_) {}
+    }
+
+    function showLogin(show, errMsg) {
+      const m = document.getElementById('loginModal');
+      m.classList.toggle('hidden', !show); m.classList.toggle('flex', show);
+      const errEl = document.getElementById('loginErrText');
+      if (errMsg) { errEl.textContent = errMsg; errEl.classList.remove('hidden'); }
+      else { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    }
+
+    function handleAuthBtn() { if (STATE.user) logout(); else showLogin(true, ''); }
+
+    function submitLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value;
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true; setSpinning(true);
+      gs('hkLogin', [u, p, STATE.deviceId], res => {
+        btn.disabled = false; setSpinning(false);
+        if (!res || !res.success) return showLogin(true, (res && res.message) || 'Login gagal');
+        STATE.token = res.token;
+        try { localStorage.setItem(TOKEN_KEY, res.token); } catch (_) {}
+        showLogin(false, '');
+        toast(`Login sukses (${res.user.displayName})`, 'success');
+        loadBootstrap(false);
+      }, err => { btn.disabled = false; setSpinning(false); showLogin(true, err); });
+    }
+
+    function logout() {
+      const t = STATE.token;
+      gs('hkLogout', [t], () => {
+        STATE.token = ''; STATE.user = null; STATE.loadedTabs = {};
+        try { localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(SNAPSHOT_KEY); } catch (_) {}
+        document.getElementById('userBadge').textContent = 'Guest';
+        document.getElementById('authBtn').textContent = 'Login';
+        showLogin(true, '');
+      });
+    }
+
+    function switchTab(tab) {
+      STATE.activeTab = tab;
+      ['room_list', 'amenities', 'inventory', 'rekap', 'settings'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('hidden', k !== tab);
+        document.getElementById('tabBtn-' + k).classList.toggle('is-active', k === tab);
+      });
+
+      if (!STATE.token) return;
+
+      if (tab === 'amenities') {
+        updateAmenitiesDateBanner_();
+        renderPantryButtons();
+        renderPantryTable();
+        loadTabLazy('amenities', STATE.activePantry, false);
+      } else if (tab === 'inventory') {
+        renderInventory(STATE.data.mainInventory || [], STATE.data.stockInventory || []);
+        loadTabLazy('inventory', null, false);
+      } else if (tab === 'room_list') {
+        renderRooms(STATE.data.rooms || []);
+        loadTabLazy('room_list', null, true);
+      } else if (tab === 'rekap') {
+        loadRekap();
+      } else if (tab === 'settings' && STATE.user && STATE.user.role === 'ADMIN') {
+        loadUsers();
+      }
+    }
+
+    function loadTabLazy(tabName, pantryLoc, force) {
+      const key = tabName === 'amenities' ? `amenities:${pantryLoc}:${STATE.activeDate}` : tabName;
+      if (!force && STATE.loadedTabs[key]) return;
+      setSpinning(true);
+      gs('getTabData', [STATE.token, tabName, pantryLoc, STATE.activeDate], res => {
+        setSpinning(false);
+        if (!res || !res.success) return;
+        STATE.loadedTabs[key] = true;
+
+        if (tabName === 'amenities') {
+          if (res.activeDate) STATE.activeDate = res.activeDate;
+          updateAmenitiesDateBanner_();
+          STATE.data.pantries = STATE.data.pantries || {};
+          STATE.data.pantries[res.pantryLocation] = res.pantryRows || [];
+          if (res.masterAmenities && res.masterAmenities.length) STATE.data.masterAmenities = res.masterAmenities;
+          if (res.stockInventory && res.stockInventory.length) STATE.data.stockInventory = res.stockInventory;
+          renderPantryTable();
+        } else if (tabName === 'inventory') {
+          STATE.data.mainInventory = res.mainInventory || [];
+          STATE.data.stockInventory = res.stockInventory || [];
+          if (res.masterAmenities && res.masterAmenities.length) STATE.data.masterAmenities = res.masterAmenities;
+          renderInventory(STATE.data.mainInventory, STATE.data.stockInventory);
+        } else if (tabName === 'room_list') {
+          STATE.data.rooms = res.rooms || [];
+          renderRooms(STATE.data.rooms);
+          if (res.kpi) { STATE.data.kpi = res.kpi; renderKpi(res.kpi); }
+        }
+        saveSnapshot_();
+      }, err => { setSpinning(false); toast(err, 'error'); });
+    }
+
+    function loadBootstrap(silent) {
+      if (!silent) setSpinning(true);
+      gs('getBootstrapData', [STATE.token, STATE.activeTab, STATE.activePantry], res => {
+        setSpinning(false);
+        if (!res || !res.success) {
+          if (!silent) toast((res && res.message) || 'Gagal memuat data bootstrap', 'error');
+          return;
+        }
+        STATE.user = res.user;
+        STATE.catalog = res.catalog || [];
+        if (res.activeDate) STATE.activeDate = res.activeDate;
+        updateAmenitiesDateBanner_();
+        STATE.data.kpi = res.kpi;
+        if (res.rooms && res.rooms.length) STATE.data.rooms = res.rooms;
+        if (res.masterAmenities && res.masterAmenities.length) STATE.data.masterAmenities = res.masterAmenities;
+        if (res.stockInventory && res.stockInventory.length) STATE.data.stockInventory = res.stockInventory;
+        if (res.mainInventory && res.mainInventory.length) STATE.data.mainInventory = res.mainInventory;
+        if (res.pantries) STATE.data.pantries = Object.assign({}, STATE.data.pantries, res.pantries);
+
+        const cfg = res.config || {};
+        STATE.activeSource = cfg.active_source || 'Dksrc1';
+        STATE.syncInterval = Number(cfg.sync_interval || 2);
+        document.getElementById('lblDksrc1').value = cfg.label_Dksrc1 || 'Manual FO';
+        document.getElementById('lblDksrc2').value = cfg.label_Dksrc2 || 'WebApp FO';
+        document.getElementById('btnSrc1').textContent = cfg.label_Dksrc1 || 'Manual FO';
+        document.getElementById('btnSrc2').textContent = cfg.label_Dksrc2 || 'WebApp FO';
+        syncConfigSelectedUi();
+
+        const srcLabel = cfg['label_' + STATE.activeSource] || STATE.activeSource;
+        if (!res.authenticated) {
+          if (res.sessionExpired) { STATE.token = ''; try { localStorage.removeItem(TOKEN_KEY); } catch (_) {} }
+          document.getElementById('userBadge').textContent = 'Guest';
+          document.getElementById('authBtn').textContent = 'Login';
+          document.getElementById('headerMeta').innerHTML = formatHeaderMeta_(res.serverTime, 'Silakan Login');
+          showLogin(true, res.sessionExpired ? 'Sesi berakhir, silakan login ulang.' : '');
+          return;
+        }
+
+        showLogin(false, '');
+        document.getElementById('authBtn').textContent = 'Logout';
+        document.getElementById('userBadge').textContent = `${res.user.displayName} (${res.user.role})`;
+        document.getElementById('headerMeta').innerHTML = formatHeaderMeta_(res.serverTime, srcLabel);
+        document.getElementById('roomWindowBadge').textContent = res.isRoomOpWindow ? 'Jam Operasional Ready Aktif (15:00-03:00)' : 'Di Luar Jam Ready (Reset 06:10 WIB)';
+        document.getElementById('adminUserPanel').classList.toggle('hidden', res.user.role !== 'ADMIN');
+
+        renderRooms(STATE.data.rooms || []);
+        renderKpi(STATE.data.kpi);
+        renderPantryButtons();
+        renderPantryTable();
+        renderInventory(STATE.data.mainInventory || [], STATE.data.stockInventory || []);
+        renderAccessMatrix([]);
+        saveSnapshot_();
+        scheduleSyncTimer();
+      }, err => { setSpinning(false); if (!silent) toast(err, 'error'); });
+    }
+
+    function syncConfigSelectedUi() {
+      document.getElementById('btnSrc1').classList.toggle('is-selected', STATE.activeSource === 'Dksrc1');
+      document.getElementById('btnSrc2').classList.toggle('is-selected', STATE.activeSource === 'Dksrc2');
+      document.querySelectorAll('.iv-btn').forEach(b => b.classList.toggle('is-selected', Number(b.dataset.iv) === STATE.syncInterval));
+      const lblAct = STATE.activeSource === 'Dksrc2' ? document.getElementById('lblDksrc2').value : document.getElementById('lblDksrc1').value;
+      document.getElementById('activeConfigSummary').textContent = `Aktif: ${lblAct || STATE.activeSource} (${STATE.activeSource}) • ${STATE.syncInterval} Menit`;
+    }
+
+    function scheduleSyncTimer() {
+      if (STATE.syncTimer) clearInterval(STATE.syncTimer);
+      STATE.syncTimer = setInterval(() => { if (!document.hidden && STATE.token) loadBootstrap(true); }, STATE.syncInterval * 60 * 1000);
+    }
+
+    function loadActiveSourceData() {
+      setSpinning(true);
+      gs('forceRefreshRoomListFromActiveSource', [STATE.token], res => {
+        setSpinning(false);
+        const msg = (res && res.message) || 'Selesai';
+        toast(msg, res && res.success ? 'success' : 'error');
+        STATE.loadedTabs = {};
+        loadBootstrap(true);
+      }, err => { setSpinning(false); toast(err, 'error'); });
+    }
+
+    function kpiTheme_(key) {
+      const k = String(key || '').toUpperCase();
+      if (k === 'TIMUR') return { box: 'bg-gradient-to-br from-emerald-50/90 to-white border-emerald-200 hover:border-emerald-400', bar: '#059669', text: 'text-emerald-950', sub: 'text-emerald-800', badge: 'bg-emerald-100 text-emerald-800' };
+      if (k === 'BARAT') return { box: 'bg-gradient-to-br from-sky-50/90 to-white border-sky-200 hover:border-sky-400', bar: '#0284C7', text: 'text-sky-950', sub: 'text-sky-800', badge: 'bg-sky-100 text-sky-800' };
+      if (k === 'SELATAN') return { box: 'bg-gradient-to-br from-amber-50/90 to-white border-amber-200 hover:border-amber-400', bar: '#D97706', text: 'text-amber-950', sub: 'text-amber-800', badge: 'bg-amber-100 text-amber-800' };
+      return { box: 'bg-gradient-to-br from-blue-50/90 to-white border-blue-200 hover:border-blue-400', bar: '#14569A', text: 'text-blue-950', sub: 'text-blue-800', badge: 'bg-blue-100 text-blue-800' };
+    }
+
+    function renderKpi(kpi) {
+      const rooms = STATE.data.rooms || [];
+      const occFromRooms = rooms.filter(r => String(r.avl || '').trim().toUpperCase() === 'YES').length;
+      const emptyFromRooms = rooms.filter(r => !String(r.guestName || '').trim() && !String(r.avl || '').trim()).length;
+      const eaFromRooms = rooms.filter(r => { const a = String(r.avl || '').trim().toUpperCase(); return a === 'E.A' || a === 'EA'; }).length;
+      const ooFromRooms = rooms.filter(r => { const a = String(r.avl || '').trim().toUpperCase(); return a === 'O.O' || a === 'OO'; }).length;
+      const ebUnitsFromRooms = rooms.reduce((acc, r) => acc + Math.max(0, Number(r.extraBed || 0)), 0);
+      const ebRoomsFromRooms = rooms.filter(r => Number(r.extraBed || 0) > 0).length;
+
+      const totalRooms = Math.max(rooms.length || (kpi && kpi.totalRooms) || 59, 59);
+      const occ = rooms.length ? occFromRooms : ((kpi && kpi.occupancy) || 0);
+      const emptyRooms = rooms.length ? emptyFromRooms : ((kpi && kpi.emptyRooms) || 0);
+      const ea = rooms.length ? eaFromRooms : ((kpi && kpi.expectedArrival) || 0);
+      const oo = rooms.length ? ooFromRooms : ((kpi && kpi.outOfOrder) || 0);
+      const ebUnits = rooms.length ? ebUnitsFromRooms : ((kpi && kpi.extraBedUnits) || 0);
+      const ebRooms = rooms.length ? ebRoomsFromRooms : ((kpi && kpi.extraBedRooms) || 0);
+      const occPct = totalRooms > 0 ? Math.round((occ / totalRooms) * 100) : 0;
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <div class="kpi-card rounded-2xl p-3.5 border bg-white border-blue-200 hover:border-blue-400 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-blue-950">
+              <span>Occupancy</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] bg-blue-50 text-[#14569A]">${occPct}%</span>
+            </div>
+            <div class="text-2xl font-extrabold mt-1 text-blue-950">${occ} <span class="text-xs font-semibold text-slate-500">/ ${totalRooms} kamar</span></div>
+            <div class="w-full h-2 bg-slate-100 rounded-full mt-2 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, occPct)}%; background:var(--hk-primary)"></div></div>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-2.5">Kamar kosong: <span class="font-extrabold text-slate-900">${emptyRooms} kamar</span></div>
+        </div>
+
+        <div class="kpi-card rounded-2xl p-3.5 border bg-white border-amber-200 hover:border-amber-400 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-amber-950">
+              <span>Expected Arrival</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-amber-50 text-amber-800">Avl: E.A</span>
+            </div>
+            <div class="text-2xl font-extrabold mt-1 text-amber-600">${ea} <span class="text-xs font-semibold text-slate-500">kamar</span></div>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-2.5">Status Avl: <span class="font-extrabold text-amber-800">E.A</span></div>
+        </div>
+
+        <div class="kpi-card rounded-2xl p-3.5 border bg-white border-rose-200 hover:border-rose-400 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-rose-950">
+              <span>Out of Order</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-50 text-rose-800">Avl: O.O</span>
+            </div>
+            <div class="text-2xl font-extrabold mt-1 text-rose-600">${oo} <span class="text-xs font-semibold text-slate-500">kamar</span></div>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-2.5">Status Avl: <span class="font-extrabold text-rose-800">O.O</span></div>
+        </div>
+
+        <div class="kpi-card rounded-2xl p-3.5 border bg-white border-violet-200 hover:border-violet-400 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-violet-950">
+              <span>Extra Bed</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-violet-50 text-violet-800">Room List</span>
+            </div>
+            <div class="text-2xl font-extrabold mt-1 text-violet-700">${ebUnits} <span class="text-xs font-semibold text-slate-500">unit</span></div>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-2.5">Terpasang: <span class="font-extrabold text-violet-900">${ebRooms} kamar</span></div>
+        </div>
+
+        <div class="kpi-card rounded-2xl p-3.5 border bg-white border-emerald-200 hover:border-emerald-400 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center text-xs font-extrabold text-emerald-950">
+              <span>Room Ready</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-50 text-emerald-800">Status</span>
+            </div>
+            <div class="text-2xl font-extrabold mt-1 text-emerald-700">${rooms.filter(r => r.roomStatus === 'Ready').length} <span class="text-xs font-semibold text-slate-500">kamar</span></div>
+          </div>
+          <div class="text-[11px] font-semibold text-slate-600 mt-2.5">Belum Ready: <span class="font-extrabold text-slate-900">${rooms.filter(r => r.roomStatus !== 'Ready').length} kamar</span></div>
+        </div>
+      `;
+
+      const groups = (kpi && kpi.pantryGroups) || [];
+      document.getElementById('kpiPantryGrid').innerHTML = groups.map(g => {
+        const th = kpiTheme_(g.key);
+        const subs = (g.subItems || []).map(s => `
+          <div class="flex items-center justify-between text-[11px] font-semibold ${th.sub}">
+            <span>${s.name}</span>
+            <span class="font-extrabold">${s.occupied} / ${s.total} kamar</span>
+          </div>`).join('');
+        return `
+          <div class="kpi-card rounded-2xl p-3 border shadow-sm ${th.box} flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between text-xs font-extrabold ${th.text}"><span>${g.label}</span><span class="px-2 py-0.5 rounded-full text-[10px] ${th.badge}">${g.pct}%</span></div>
+              <div class="text-xl font-extrabold mt-1 ${th.text}">${g.occupied} <span class="text-xs font-semibold opacity-65">/ ${g.total} kamar</span></div>
+              <div class="w-full h-1.5 bg-white/80 rounded-full mt-2 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, g.pct)}%; background:${th.bar}"></div></div>
+            </div>
+            <div class="mt-2 pt-2 border-t border-black/10 space-y-1">${subs}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function setRoomFilter(f) { STATE.roomFilter = f; document.querySelectorAll('[data-rf]').forEach(b => b.classList.toggle('is-active', b.dataset.rf === f)); renderRooms(STATE.data.rooms || []); }
+    function setRoomView(v) { STATE.roomView = v; document.getElementById('roomCompactWrap').classList.toggle('hidden', v !== 'compact'); document.getElementById('roomCardWrap').classList.toggle('hidden', v !== 'card'); renderRooms(STATE.data.rooms || []); }
+
+    function avlBadgeClass(avl) {
+      const u = String(avl || '').toUpperCase();
+      if (u === 'YES') return 'bg-emerald-100 text-emerald-800';
+      if (u === 'O.O' || u === 'OO') return 'bg-rose-100 text-rose-800';
+      if (u === 'E.A' || u === 'EA') return 'bg-amber-100 text-amber-800';
+      return 'bg-slate-100 text-slate-600';
+    }
+
+    function renderRooms(rooms) {
+      const f = STATE.roomFilter;
+      const list = (rooms || []).filter(r => {
+        const loc = String(r.location || '').toLowerCase();
+        const avl = String(r.avl || '').trim().toUpperCase();
+        const eb = Number(r.extraBed || 0);
+        if (f === 'TIMUR') return loc.includes('timur 1') || loc.includes('timur 2');
+        if (f === 'BARAT') return loc.includes('barat 1') || loc.includes('barat 2') || loc.includes('barat 3');
+        if (f === 'SELATAN') return loc.includes('selatan 1') || loc.includes('selatan 2');
+        if (f === 'EA') return avl === 'E.A' || avl === 'EA';
+        if (f === 'OO') return avl === 'O.O' || avl === 'OO';
+        if (f === 'EB') return eb > 0;
+        return true;
+      });
+      const left = list.filter(r => r.side === 'left');
+      const right = list.filter(r => r.side === 'right');
+
+      const rowHtml = r => {
+        const ebVal = Number(r.extraBed || 0);
+        return `
+        <tr class="hover:bg-slate-50/80">
+          <td class="p-2 font-extrabold text-center sticky-col">${r.roomNo}</td>
+          <td class="p-2">${r.guestName || '<span class="text-slate-400">-</span>'}</td>
+          <td class="p-2 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${avlBadgeClass(r.avl)}">${r.avl || '-'}</span></td>
+          <td class="p-2 text-center">${ebVal > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800">${ebVal} unit</span>` : '<span class="text-slate-400">0</span>'}</td>
+          <td class="p-2 text-center">
+            <select onchange="onChangeRoomStatus(${r.row}, '${r.side}', this.value)" class="px-2 py-1 rounded-lg border text-xs font-bold">
+              <option value="Ready" ${r.roomStatus==='Ready'?'selected':''}>Ready</option>
+              <option value="NO" ${r.roomStatus!=='Ready'?'selected':''}>NO</option>
+            </select>
+          </td>
+        </tr>`;
+      };
+      document.getElementById('roomLeftBody').innerHTML = left.map(rowHtml).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Kosong</td></tr>';
+      document.getElementById('roomRightBody').innerHTML = right.map(rowHtml).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Kosong</td></tr>';
+
+      document.getElementById('roomCardWrap').innerHTML = list.map(r => {
+        const ebVal = Number(r.extraBed || 0);
+        return `
+        <div class="kpi-card bg-white rounded-2xl p-3 border space-y-1.5 shadow-sm">
+          <div class="flex justify-between"><span class="font-extrabold text-sm">Kmr ${r.roomNo}</span><span class="text-[11px] font-bold text-slate-500">${r.location}</span></div>
+          <div class="text-xs font-semibold truncate">${r.guestName || 'Kosong'}</div>
+          <div class="flex flex-wrap gap-1 items-center pt-1">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${avlBadgeClass(r.avl)}">${r.avl || '-'}</span>
+            ${ebVal > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800">EB: ${ebVal} unit</span>` : ''}
+          </div>
+          <div class="flex justify-end pt-1">
+            <select onchange="onChangeRoomStatus(${r.row}, '${r.side}', this.value)" class="px-2 py-1 rounded-lg border text-xs font-bold">
+              <option value="Ready" ${r.roomStatus==='Ready'?'selected':''}>Ready</option>
+              <option value="NO" ${r.roomStatus!=='Ready'?'selected':''}>NO</option>
+            </select>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function onChangeRoomStatus(rowIdx, side, nextStatus) {
+      openConfirm(`Ubah Room Status menjadi ${nextStatus} & salin ke Room_List?`, () => {
+        const room = (STATE.data.rooms || []).find(x => x.row === rowIdx && x.side === side);
+        const prev = room ? room.roomStatus : 'NO';
+        if (room) room.roomStatus = nextStatus;
+        renderRooms(STATE.data.rooms);
+        renderKpi(STATE.data.kpi);
+        setSpinning(true);
+        gs('updateRoomStatus', [STATE.token, rowIdx, side, nextStatus], res => {
+          setSpinning(false);
+          if (!res || !res.success) { if (room) room.roomStatus = prev; renderRooms(STATE.data.rooms); renderKpi(STATE.data.kpi); toast(res.message || 'Gagal', 'error'); }
+          else { toast('Room Status tersimpan & disalin ke Room_List', 'success'); saveSnapshot_(); }
+        });
+      });
+    }
+
+    function renderPantryButtons() {
+      document.getElementById('pantryButtons').innerHTML = PANTRIES.map(p => `
+        <button onclick="selectPantry('${p}')" class="cfg-btn px-3 py-1.5 rounded-xl border text-xs font-bold ${STATE.activePantry===p?'is-selected':'bg-white'}">Pantry ${p}</button>
+      `).join('');
+    }
+    function selectPantry(p) {
+      STATE.activePantry = p;
+      updateAmenitiesDateBanner_();
+      renderPantryButtons();
+      renderPantryTable();
+      loadTabLazy('amenities', p, false);
+    }
+    function renderPantryTable() {
+      const tbody = document.getElementById('pantryTableBody');
+      if (!tbody) return;
+      const rows = (STATE.data && STATE.data.pantries && STATE.data.pantries[STATE.activePantry]) || [];
+      const names = rows.length ? rows.map(r => r['Nama Item'] ?? '') : getDynamicItemNames_();
+      const rowMap = new Map(rows.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), r]));
+      const satMap = getSatuanMap_();
+
+      tbody.innerHTML = names.length ? names.map(nm => {
+        const key = String(nm || '').trim().toLowerCase();
+        const r = rowMap.get(key) || {};
+        const sisa = Number(r['Sisa Item'] ?? 0);
+        const masuk = Number(r['Item Masuk'] ?? 0);
+        const tersedia = r['Item Tersedia'] === undefined || r['Item Tersedia'] === '' ? (sisa + masuk) : Number(r['Item Tersedia'] ?? 0);
+        const sat = r['Satuan'] || satMap.get(key) || 'pcs';
+        return `
+        <tr class="hover:bg-slate-50/80">
+          <td class="p-2.5 font-semibold">${nm}</td>
+          <td class="p-2.5 text-center">${sisa}</td>
+          <td class="p-2.5 text-center">${masuk}</td>
+          <td class="p-2.5 text-center font-bold">${tersedia}</td>
+          <td class="p-2.5 text-center">${sat}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data pantry.</td></tr>';
+    }
+
+    function getDynamicItemNames_() {
+      const seen = new Set();
+      const out = [];
+      const addName = raw => {
+        const nm = String(raw || '').trim();
+        if (!nm) return;
+        const key = nm.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(nm);
+      };
+
+      ((STATE.data && STATE.data.masterAmenities) || []).forEach(r => addName(r['Nama Item']));
+      ((STATE.data && STATE.data.stockInventory) || []).forEach(r => addName(r['Nama Item']));
+      ((STATE.data && STATE.data.mainInventory) || []).forEach(r => addName(r['Nama Barang']));
+
+      return out.length ? out : ['SLIPPER', 'SOAP', 'SHAMPOO', 'DENTALKIT'];
+    }
+
+    function getSatuanMap_() {
+      const map = new Map();
+      const pRows = (STATE.data && STATE.data.pantries && STATE.data.pantries[STATE.activePantry]) || [];
+      pRows.forEach(r => { const k = String(r['Nama Item'] || '').trim().toLowerCase(); if (k && r['Satuan']) map.set(k, String(r['Satuan'])); });
+      const inv = (STATE.data && STATE.data.stockInventory) || [];
+      inv.forEach(r => { const k = String(r['Nama Item'] || '').trim().toLowerCase(); if (k && !map.has(k) && r['Satuan']) map.set(k, String(r['Satuan'])); });
+      const mainInv = (STATE.data && STATE.data.mainInventory) || [];
+      mainInv.forEach(r => { const k = String(r['Nama Barang'] || '').trim().toLowerCase(); if (k && !map.has(k) && r['Satuan']) map.set(k, String(r['Satuan'])); });
+      return map;
+    }
+
+    function openCheckStockModal() {
+      const names = getDynamicItemNames_();
+      const pRows = (STATE.data && STATE.data.pantries && STATE.data.pantries[STATE.activePantry]) || [];
+      const rowMap = new Map(pRows.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), r]));
+      const satMap = getSatuanMap_();
+      const dateBanner = formatTodayBanner_(STATE.activeDate);
+
+      setModalHeader_(`Check Stock Amenities — Pantry ${STATE.activePantry}`, dateBanner);
+      document.getElementById('formModalBody').innerHTML = `
+        <div class="grid grid-cols-5 gap-2 px-4 py-2.5 modal-sticky-head text-[11px] font-extrabold">
+          <div>Nama Item</div><div class="text-center">Sisa Item</div><div class="text-center">Item Masuk</div><div class="text-center">Item Tersedia</div><div class="text-center">Satuan</div>
+        </div>
+        <div class="divide-y bg-white">
+          ${names.map(n => {
+            const key = n.toLowerCase();
+            const r = rowMap.get(key) || {};
+            const sisa = Number(r['Sisa Item'] ?? 0);
+            const masuk = Number(r['Item Masuk'] ?? 0);
+            const tersedia = sisa + masuk;
+            const sat = r['Satuan'] || satMap.get(key) || 'pcs';
+            return `<div class="grid grid-cols-5 items-center gap-2 py-2.5 px-4 text-xs chk-row hover:bg-slate-50/80">
+              <span class="font-bold chk-name">${n}</span>
+              <input type="number" min="0" value="${sisa}" onfocus="clearZeroOnFocus(this)" onblur="restoreZeroOnBlur(this, recalcChkRow)" oninput="recalcChkRow(this)" class="chk-sisa px-2 py-1 rounded-lg border text-right font-semibold bg-white" />
+              <input readonly value="${masuk}" class="chk-masuk px-2 py-1 rounded-lg border bg-slate-100 text-right" />
+              <input readonly value="${tersedia}" class="chk-avail px-2 py-1 rounded-lg border bg-emerald-50 font-bold text-right" />
+              <span class="text-center text-slate-600 font-semibold">${sat}</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+
+      document.getElementById('formModalSaveBtn').onclick = () => {
+        const items = Array.from(document.querySelectorAll('.chk-row')).map(el => ({
+          itemName: el.querySelector('.chk-name').textContent.trim(),
+          sisaItem: Math.max(0, Number(el.querySelector('.chk-sisa').value || 0))
+        }));
+        openConfirm(`Simpan Check Stock untuk Pantry ${STATE.activePantry} (${dateBanner})?`, () => {
+          closeFormModal(); setSpinning(true);
+          gs('saveCheckStockAmenities', [STATE.token, STATE.activePantry, items], res => {
+            setSpinning(false);
+            toast((res && res.message) || 'Selesai', res && res.success ? 'success' : 'error');
+            delete STATE.loadedTabs[`amenities:${STATE.activePantry}:${STATE.activeDate}`];
+            loadTabLazy('amenities', STATE.activePantry, true);
+          }, err => { setSpinning(false); toast(err, 'error'); });
+        });
+      };
+      openFormModal();
+    }
+
+    function recalcChkRow(inp) {
+      const row = inp.closest('.chk-row');
+      row.querySelector('.chk-avail').value = Math.max(0, Number(row.querySelector('.chk-sisa').value || 0)) + Math.max(0, Number(row.querySelector('.chk-masuk').value || 0));
+    }
+
+    function openUpdateStockModal() {
+      const pRows = (STATE.data && STATE.data.pantries && STATE.data.pantries[STATE.activePantry]) || [];
+      const rowMap = new Map(pRows.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), r]));
+      const satMap = getSatuanMap_();
+      const names = getDynamicItemNames_();
+      const dateBanner = formatTodayBanner_(STATE.activeDate);
+
+      setModalHeader_(`Update Stock Amenities — Pantry ${STATE.activePantry}`, `${dateBanner} • Boleh melebihi stok tersedia`);
+      document.getElementById('formModalBody').innerHTML = `
+        <div class="grid grid-cols-5 gap-2 px-4 py-2.5 modal-sticky-head text-[11px] font-extrabold">
+          <div>Nama Item</div><div class="text-center">Sisa Item</div><div class="text-center">Item Masuk</div><div class="text-center">Item Tersedia</div><div class="text-center">Satuan</div>
+        </div>
+        <div class="divide-y bg-white">
+          ${names.map(n => {
+            const key = n.toLowerCase();
+            const r = rowMap.get(key) || {};
+            const sisa = Number(r['Sisa Item'] ?? 0);
+            const sat = r['Satuan'] || satMap.get(key) || 'pcs';
+            return `<div class="grid grid-cols-5 items-center gap-2 py-2.5 px-4 text-xs upd-row hover:bg-slate-50/80">
+              <span class="font-bold upd-name">${n}</span>
+              <input readonly value="${sisa}" class="upd-sisa px-2 py-1 rounded-lg border bg-slate-100 text-right" />
+              <input type="number" min="0" value="0" onfocus="clearZeroOnFocus(this)" onblur="restoreZeroOnBlur(this, recalcUpd)" oninput="recalcUpd(this)" class="upd-masuk px-2 py-1 rounded-lg border text-right font-semibold bg-white" />
+              <input readonly value="${sisa}" class="upd-avail px-2 py-1 rounded-lg border bg-emerald-50 font-bold text-right" />
+              <span class="text-center text-slate-600 font-semibold">${sat}</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+
+      document.getElementById('formModalSaveBtn').onclick = () => {
+        const items = Array.from(document.querySelectorAll('.upd-row')).map(el => ({
+          itemName: el.querySelector('.upd-name').textContent.trim(),
+          sisaItem: Math.max(0, Number(el.querySelector('.upd-sisa').value || 0)),
+          itemMasuk: Math.max(0, Number(el.querySelector('.upd-masuk').value || 0))
+        })).filter(x => x.itemMasuk > 0);
+        openConfirm(`Refill ${items.length} item ke Pantry ${STATE.activePantry} (${dateBanner}) & kurangi Stock Inventory?`, () => {
+          closeFormModal(); setSpinning(true);
+          gs('saveUpdateStockAmenities', [STATE.token, STATE.activePantry, items], res => {
+            setSpinning(false);
+            toast((res && res.message) || 'Selesai', res && res.success ? 'success' : 'error');
+            delete STATE.loadedTabs[`amenities:${STATE.activePantry}:${STATE.activeDate}`];
+            delete STATE.loadedTabs['inventory'];
+            loadTabLazy('amenities', STATE.activePantry, true);
+          }, err => { setSpinning(false); toast(err, 'error'); });
+        });
+      };
+      openFormModal();
+    }
+
+    function recalcUpd(inp) {
+      const row = inp.closest('.upd-row');
+      row.querySelector('.upd-avail').value = Number(row.querySelector('.upd-sisa').value || 0) + Number(inp.value || 0);
+    }
+
+    function renderInventory(mainInv, stockInv) {
+      document.getElementById('mainInvBody').innerHTML = (mainInv || []).map(r => `<tr><td class="p-2">${r['Nama Barang']||''}</td><td class="p-2 text-center">${r['Quantity']??0}</td><td class="p-2 text-center">${r['Satuan']||''}</td></tr>`).join('') || '<tr><td colspan="3" class="p-4 text-center text-slate-400">Kosong</td></tr>';
+      document.getElementById('stockInvBody').innerHTML = (stockInv || []).map(r => `<tr><td class="p-2">${r['Nama Item']||''}</td><td class="p-2 text-center font-bold">${r['Stock Tersedia']??0}</td><td class="p-2 text-center">${r['Satuan']||''}</td><td class="p-2 text-center">${r['Status']||''}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Kosong</td></tr>';
+    }
+
+    function openStockMasukModal() {
+      const inv = (STATE.data && STATE.data.stockInventory) || [];
+      const invMap = new Map(inv.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), { qty: Number(r['Stock Tersedia'] || 0), sat: String(r['Satuan'] || 'pcs') }]));
+      const names = getDynamicItemNames_();
+
+      setModalHeader_('Stock Masuk — Stock Inventory', '');
+      document.getElementById('formModalBody').innerHTML = `
+        <div class="p-4 bg-blue-50/70 border-b border-blue-200 space-y-2">
+          <div class="text-xs font-extrabold text-[#14569A]">Tambah Item Baru (Dinamis)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
+            <input id="newItemName" type="text" placeholder="Nama Item Baru (mis. TOOTHPASTE)" class="sm:col-span-5 px-2.5 py-1.5 rounded-lg border bg-white" />
+            <input id="newItemQty" type="number" min="0" value="0" onfocus="clearZeroOnFocus(this)" onblur="restoreZeroOnBlur(this)" placeholder="Stock Masuk" class="sm:col-span-3 px-2.5 py-1.5 rounded-lg border bg-white text-right" />
+            <input id="newItemSat" type="text" value="pcs" placeholder="Satuan" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg border bg-white text-center" />
+            <button type="button" onclick="addNewStockRow()" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">+ Tambah</button>
+          </div>
+          <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+            <input id="newItemMaster" type="checkbox" checked />
+            <span>Simpan juga ke Master Amenities agar muncul di form Pantry</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 px-4 py-2.5 modal-sticky-head text-[11px] font-extrabold">
+          <div class="col-span-5">Nama Item</div>
+          <div class="col-span-2 text-center">Stok Saat Ini</div>
+          <div class="col-span-2 text-center">Stock Masuk</div>
+          <div class="col-span-2 text-center">Stok Terbaru</div>
+          <div class="col-span-1 text-center">Satuan</div>
+        </div>
+
+        <div id="stockMasukRows" class="divide-y bg-white">
+          ${names.map(n => {
+            const info = invMap.get(n.toLowerCase()) || { qty: 0, sat: 'pcs' };
+            return `<div class="grid grid-cols-12 items-center gap-2 py-2 px-4 text-xs sm-row hover:bg-slate-50/80" data-sat="${info.sat || 'pcs'}">
+              <span class="col-span-5 font-bold sm-name">${n}</span>
+              <input readonly value="${info.qty}" class="col-span-2 sm-cur px-2 py-1 rounded-lg border bg-slate-100 text-right" />
+              <input type="number" min="0" value="0" onfocus="clearZeroOnFocus(this)" onblur="restoreZeroOnBlur(this, recalcSm)" oninput="recalcSm(this)" class="col-span-2 sm-masuk px-2 py-1 rounded-lg border text-right font-semibold bg-white" />
+              <input readonly value="${info.qty}" class="col-span-2 sm-next px-2 py-1 rounded-lg border bg-blue-50 font-bold text-right" />
+              <span class="col-span-1 text-center text-slate-600 font-semibold">${info.sat || 'pcs'}</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+
+      document.getElementById('formModalSaveBtn').onclick = () => {
+        const items = Array.from(document.querySelectorAll('#stockMasukRows .sm-row')).map(el => ({
+          itemName: el.querySelector('.sm-name').textContent.trim(),
+          stockMasuk: Math.max(0, Number(el.querySelector('.sm-masuk').value || 0)),
+          satuan: el.dataset.sat || 'pcs'
+        })).filter(x => x.stockMasuk > 0);
+
+        const extraName = (document.getElementById('newItemName').value || '').trim();
+        const extraQty = Math.max(0, Number(document.getElementById('newItemQty').value || 0));
+        const extraSat = (document.getElementById('newItemSat').value || 'pcs').trim() || 'pcs';
+        const addToMaster = Boolean(document.getElementById('newItemMaster').checked);
+
+        const newItems = extraName ? [{ itemName: extraName, stockMasuk: extraQty, satuan: extraSat }] : [];
+        const totalOps = items.length + (extraName ? 1 : 0);
+
+        if (totalOps === 0) {
+          toast('Isi minimal 1 Stock Masuk atau Nama Item Baru.', 'error');
+          return;
+        }
+
+        openConfirm(`Catat Stock Masuk (${items.length} item${extraName ? ` + item baru "${extraName}"` : ''}) ke Data Stock?`, () => {
+          closeFormModal(); setSpinning(true);
+          gs('saveStockMasukInventory', [STATE.token, items, 'WebApp Stock Masuk', newItems, addToMaster], res => {
+            setSpinning(false);
+            toast((res && res.message) || 'Selesai', res && res.success ? 'success' : 'error');
+            delete STATE.loadedTabs['inventory'];
+            loadTabLazy('inventory', null, true);
+          }, err => { setSpinning(false); toast(err, 'error'); });
+        });
+      };
+      openFormModal();
+    }
+
+    function addNewStockRow() {
+      const nameEl = document.getElementById('newItemName');
+      const qtyEl = document.getElementById('newItemQty');
+      const satEl = document.getElementById('newItemSat');
+      const name = (nameEl.value || '').trim();
+      if (!name) { toast('Masukkan Nama Item Baru terlebih dahulu.', 'error'); return; }
+      const qty = Math.max(0, Number(qtyEl.value || 0));
+      const sat = (satEl.value || 'pcs').trim() || 'pcs';
+
+      const container = document.getElementById('stockMasukRows');
+      const existing = Array.from(container.querySelectorAll('.sm-row')).find(el => el.querySelector('.sm-name').textContent.trim().toLowerCase() === name.toLowerCase());
+      if (existing) {
+        const inp = existing.querySelector('.sm-masuk');
+        inp.value = Number(inp.value || 0) + qty;
+        recalcSm(inp);
+        toast(`Item "${name}" sudah ada, jumlah ditambahkan ke barisnya.`, 'info');
+      } else {
+        const div = document.createElement('div');
+        div.className = 'grid grid-cols-12 items-center gap-2 py-2 px-4 text-xs sm-row bg-emerald-50/40';
+        div.dataset.sat = sat;
+        div.innerHTML = `
+          <span class="col-span-5 font-bold sm-name text-emerald-900">${name}</span>
+          <input readonly value="0" class="col-span-2 sm-cur px-2 py-1 rounded-lg border bg-slate-100 text-right" />
+          <input type="number" min="0" value="${qty}" onfocus="clearZeroOnFocus(this)" onblur="restoreZeroOnBlur(this, recalcSm)" oninput="recalcSm(this)" class="col-span-2 sm-masuk px-2 py-1 rounded-lg border text-right font-semibold bg-white" />
+          <input readonly value="${qty}" class="col-span-2 sm-next px-2 py-1 rounded-lg border bg-blue-50 font-bold text-right" />
+          <span class="col-span-1 text-center text-slate-600 font-semibold">${sat}</span>`;
+        container.prepend(div);
+        toast(`Baris baru "${name}" ditambahkan ke daftar.`, 'success');
+      }
+      nameEl.value = '';
+      qtyEl.value = '0';
+    }
+
+    function recalcSm(inp) {
+      const row = inp.closest('.sm-row');
+      row.querySelector('.sm-next').value = Number(row.querySelector('.sm-cur').value || 0) + Number(inp.value || 0);
+    }
+
+    function openFormModal() { const m = document.getElementById('formModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeFormModal() { const m = document.getElementById('formModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    function loadRekap() {
+      setSpinning(true);
+      gs('getRekapData', [STATE.token, document.getElementById('rkStart').value, document.getElementById('rkEnd').value, document.getElementById('rkMode').value], res => {
+        setSpinning(false);
+        if (!res || !res.success) return;
+        STATE.rekapCache = res;
+        document.getElementById('rekapOutBody').innerHTML = (res.pantryOut || []).map(r => `<tr><td class="p-2">${r['Tanggal Post']||''}</td><td class="p-2">${r['Pantry']||''}</td><td class="p-2">${r['Nama Item']||''}</td><td class="p-2 text-center font-bold">${r['Item Masuk']||0}</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-slate-400">Kosong</td></tr>';
+        document.getElementById('rekapInBody').innerHTML = (res.stockIn || []).map(r => `<tr><td class="p-2">${r['Tanggal']||''}</td><td class="p-2">${r['Item']||''}</td><td class="p-2 text-center font-bold">${r['Stock Masuk']||0}</td><td class="p-2 text-center">${r['Stock Terbaru']||0}</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-slate-400">Kosong</td></tr>';
+      });
+    }
+
+    function exportRekapCsv() {
+      const rows = (STATE.rekapCache.pantryOut || []).map(r => [r['Tanggal Post'], r['Pantry'], r['Nama Item'], r['Item Masuk']]);
+      const csv = [['Tanggal', 'Pantry', 'Item', 'Masuk'], ...rows].map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `Rekap_HK_${todayIso_()}.csv`; a.click(); URL.revokeObjectURL(url);
+    }
+    function todayIso_() { return new Date().toISOString().slice(0, 10); }
+
+    function selectSource(src) {
+      openConfirm(`Ganti source aktif ke ${src}?`, () => {
+        STATE.activeSource = src; syncConfigSelectedUi(); setSpinning(true);
+        gs('saveSourceConfig', [STATE.token, src, STATE.syncInterval, null, null], res => { setSpinning(false); toast(res.message, res.success ? 'success' : 'error'); STATE.loadedTabs = {}; loadBootstrap(true); });
+      });
+    }
+    function setIntervalSync(mins) {
+      STATE.syncInterval = mins; syncConfigSelectedUi(); setSpinning(true);
+      gs('saveSourceConfig', [STATE.token, STATE.activeSource, mins, null, null], res => { setSpinning(false); toast(`Interval sync: ${mins} menit`, 'success'); loadBootstrap(true); });
+    }
+    function saveLabels(e) {
+      e.preventDefault();
+      const l1 = document.getElementById('lblDksrc1').value.trim();
+      const l2 = document.getElementById('lblDksrc2').value.trim();
+      openConfirm('Simpan label Data Source?', () => {
+        setSpinning(true);
+        gs('saveSourceConfig', [STATE.token, STATE.activeSource, STATE.syncInterval, l1, l2], res => { setSpinning(false); toast(res.message, res.success ? 'success' : 'error'); loadBootstrap(true); });
+      });
+    }
+
+    function renderAccessMatrix(selected) {
+      const sel = new Set(selected || []);
+      const grouped = {};
+      (STATE.catalog || []).forEach(c => { grouped[c.tab] = grouped[c.tab] || []; grouped[c.tab].push(c); });
+      document.getElementById('accessMatrix').innerHTML = Object.keys(grouped).map(tab => `
+        <div class="bg-slate-50 p-2.5 rounded-xl border space-y-1">
+          <div class="text-[11px] font-extrabold">${tab}</div>
+          ${grouped[tab].map(c => `<label class="flex items-center gap-2 text-xs"><input type="checkbox" class="acc-cb" value="${c.key}" ${sel.has('*')||sel.has(c.key)?'checked':''}/><span>${c.label}</span></label>`).join('')}
+        </div>
+      `).join('');
+    }
+
+    function loadUsers() {
+      gs('listUsers', [STATE.token], res => {
+        if (!res || !res.success) return;
+        STATE.users = res.users || [];
+        document.getElementById('usersTableBody').innerHTML = STATE.users.map(u => `
+          <tr>
+            <td class="p-2 font-bold">${u.username} <span class="font-normal text-slate-500">(${u.displayName})</span></td>
+            <td class="p-2 text-center">${u.role}</td>
+            <td class="p-2 text-center">${u.accessMode}</td>
+            <td class="p-2">${(u.accessList||[]).join(', ')}</td>
+            <td class="p-2 text-center">${u.active?'Aktif':'Non-Aktif'}</td>
+            <td class="p-2 text-center space-x-1">
+              <button onclick="editUser('${u.username}')" class="px-2 py-0.5 rounded border text-[11px] font-bold">Edit</button>
+              <button onclick="toggleUser('${u.username}', ${!u.active})" class="px-2 py-0.5 rounded border text-[11px] font-bold">${u.active?'Non-Aktif':'Aktif'}</button>
+              <button onclick="delUser('${u.username}')" class="px-2 py-0.5 rounded border border-rose-200 text-rose-700 text-[11px] font-bold">Hapus</button>
+            </td>
+          </tr>
+        `).join('');
+      });
+    }
+
+    function editUser(uname) {
+      const u = STATE.users.find(x => x.username === uname);
+      if (!u) return;
+      document.getElementById('uUsername').value = u.username; document.getElementById('uDisplay').value = u.displayName;
+      document.getElementById('uRole').value = u.role; document.getElementById('uMode').value = u.accessMode;
+      document.getElementById('uPass').value = ''; renderAccessMatrix(u.accessList || []);
+    }
+    function resetUserForm() {
+      document.getElementById('uUsername').value = ''; document.getElementById('uDisplay').value = ''; document.getElementById('uPass').value = '';
+      renderAccessMatrix([]);
+    }
+    function saveUserForm(e) {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById('uUsername').value.trim(),
+        displayName: document.getElementById('uDisplay').value.trim(),
+        role: document.getElementById('uRole').value, accessMode: document.getElementById('uMode').value,
+        password: document.getElementById('uPass').value,
+        accessList: Array.from(document.querySelectorAll('.acc-cb:checked')).map(c => c.value), active: true
+      };
+      openConfirm(`Simpan user ${payload.username}?`, () => {
+        setSpinning(true);
+        gs('upsertUser', [STATE.token, payload], res => { setSpinning(false); toast(res.message, res.success ? 'success' : 'error'); resetUserForm(); loadUsers(); });
+      });
+    }
+    function toggleUser(uname, nextActive) {
+      openConfirm(`Ubah status user ${uname}?`, () => { setSpinning(true); gs('setUserActive', [STATE.token, uname, nextActive], res => { setSpinning(false); toast(res.message, 'success'); loadUsers(); }); });
+    }
+    function delUser(uname) {
+      openConfirm(`Hapus permanen user ${uname}?`, () => { setSpinning(true); gs('deleteUser', [STATE.token, uname], res => { setSpinning(false); toast(res.message, 'success'); loadUsers(); }); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try { STATE.deviceId = localStorage.getItem(DEVICE_KEY) || ('HK-' + Math.random().toString(36).slice(2, 8).toUpperCase()); localStorage.setItem(DEVICE_KEY, STATE.deviceId); } catch (_) {}
+      let savedTheme = 'ocean';
+      try { savedTheme = localStorage.getItem(THEME_KEY) || 'ocean'; } catch (_) {}
+      setTheme(savedTheme);
+      try { STATE.token = localStorage.getItem(TOKEN_KEY) || ''; } catch (_) {}
+      updateAmenitiesDateBanner_();
+      const now = new Date();
+      document.getElementById('rkStart').value = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+      document.getElementById('rkEnd').value = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+
+      const hasSnap = loadSnapshot_();
+      loadBootstrap(hasSnap);
+    });
+  </script>
+</body>
+</html>
