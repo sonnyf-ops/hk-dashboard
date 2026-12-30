@@ -1,0 +1,25 @@
+{
+  "name": "House Keeping Dashboard",
+  "short_name": "HK Dashboard",
+  "description": "House Keeping Web App Dashboard (Room List, Amenities, Inventory, Rekap)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F7FA",
+  "theme_color": "#14569A",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2314569A'/%3E%3Ctext x='96' y='118' font-family='Arial,sans-serif' font-size='76' font-weight='800' fill='%23ffffff' text-anchor='middle'%3EHK%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%2314569A'/%3E%3Ctext x='256' y='316' font-family='Arial,sans-serif' font-size='204' font-weight='800' fill='%23ffffff' text-anchor='middle'%3EHK%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

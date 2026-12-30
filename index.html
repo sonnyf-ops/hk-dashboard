@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>House Keeping Dashboard v2.6</title>
+  <meta name="theme-color" content="#14569A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="HK Dashboard" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314569A'/%3E%3Ctext x='32' y='41' font-family='Arial,sans-serif' font-size='26' font-weight='800' fill='%23ffffff' text-anchor='middle'%3EHK%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -103,6 +110,7 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <button id="installPwaBtn" onclick="installPwaApp()" class="hidden px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#14569A] text-xs font-extrabold">Install App</button>
         <span id="userBadge" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 border">Guest</span>
         <button id="refreshBtn" onclick="loadActiveSourceData()" title="Load Data Source Aktif (13:00 - 06:00 WIB)" class="p-2 rounded-xl border bg-white hover:bg-slate-50">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-15.5-6.36L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.36L21 16"/><path d="M16 16h5v5"/></svg>
@@ -184,7 +192,6 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold">Pantry Stock Amenities</h2>
-            
           </div>
           <div class="flex gap-2">
             <button onclick="openCheckStockModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Check Stock Amenities</button>
@@ -342,6 +349,22 @@
         </div>
       </div>
 
+      <div id="deploymentIdCard" class="hidden bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold">Deployment ID Github</h3>
+            <p class="text-[11px] text-slate-500">Tempel Deployment ID (<code>AKfycb...</code>) atau URL <code>/exec</code> Apps Script. Disimpan per browser/perangkat.</p>
+          </div>
+          <span id="deploymentSourceBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#14569A]">Default</span>
+        </div>
+        <form onsubmit="saveDeploymentId(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="deploymentIdInput" type="text" required placeholder="Deployment ID (AKfycb...) atau URL .../exec" class="sm:col-span-8 px-3 py-2 text-xs rounded-xl border font-mono" />
+          <button type="submit" class="sm:col-span-2 px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Simpan</button>
+          <button type="button" onclick="resetDeploymentId()" class="sm:col-span-2 px-3 py-2 rounded-xl border text-xs font-bold bg-white hover:bg-slate-50">Reset</button>
+        </form>
+        <p id="deploymentActiveUrlText" class="text-[11px] text-slate-500 break-all"></p>
+      </div>
+
       <div id="sourceDataCard" class="bg-white rounded-2xl p-4 border space-y-3 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -435,7 +458,7 @@
     </div>
   </div>
 
-    <!-- CHANGE PASSWORD MODAL -->
+  <!-- CHANGE PASSWORD MODAL -->
   <div id="changePassModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
       <div class="px-5 py-4 text-white flex items-center justify-between" style="background: var(--hk-primary)">
@@ -467,19 +490,109 @@
     </div>
   </div>
 
-<div id="toastWrap" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2"></div>
+  <div id="toastWrap" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2"></div>
 
+  <!-- GANTI_DEPLOYMENT_ID -->
   <script>
     const APP_VERSION = 'v2.6';
-    const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbypXFvMYHK_E75Lso4nNMPU2VUBSCFh1S-9vvNDews6WThYddOj2EYfYSN6N01Ot8HP/exec';
+    const DEFAULT_API_BASE_URL = 'https://script.google.com/macros/s/AKfycbypXFvMYHK_E75Lso4nNMPU2VUBSCFh1S-9vvNDews6WThYddOj2EYfYSN6N01Ot8HP/exec';
+    const DEPLOYMENT_ID_KEY = 'hk_gas_deployment_id_v1';
     const PANTRIES = ['Timur 1', 'Timur 2', 'Barat 1', 'Barat 3', 'Selatan 1', 'Selatan 2'];
     const TOKEN_KEY = 'hk_session_token_v2';
     const DEVICE_KEY = 'hk_device_id_v2';
     const THEME_KEY = 'hk_theme_v2';
     const SNAPSHOT_KEY = 'hk_snapshot_v2510';
 
+    const EXTRA_CATALOG_ITEMS = [
+      { key: 'settings.deployment', label: 'Pengaturan (Deployment ID Github)', tab: 'Pengaturan', level: 'READ-WRITE' }
+    ];
+
+    let deferredPwaPrompt = null;
+
+    function extractDeploymentId_(val) {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      const m = s.match(/\/macros\/s\/([^/]+)\/exec/);
+      if (m && m[1]) return m[1].trim();
+      return s.replace(/^\/+|\/+$/g, '');
+    }
+
+    function getSavedDeploymentId_() {
+      try { return extractDeploymentId_(localStorage.getItem(DEPLOYMENT_ID_KEY) || ''); }
+      catch (_) { return ''; }
+    }
+
+    function getApiBaseUrl_() {
+      const customId = getSavedDeploymentId_();
+      if (customId) return `https://script.google.com/macros/s/${customId}/exec`;
+      return DEFAULT_API_BASE_URL;
+    }
+
+    function syncDeploymentUi_() {
+      const customId = getSavedDeploymentId_();
+      const apiUrl = getApiBaseUrl_();
+      const inp = document.getElementById('deploymentIdInput');
+      const badge = document.getElementById('deploymentSourceBadge');
+      const urlText = document.getElementById('deploymentActiveUrlText');
+      if (inp) inp.value = customId || extractDeploymentId_(DEFAULT_API_BASE_URL);
+      if (badge) badge.textContent = customId ? 'Custom (Local)' : 'Default';
+      if (urlText) urlText.textContent = `Endpoint aktif: ${apiUrl}`;
+    }
+
+    function saveDeploymentId(e) {
+      e.preventDefault();
+      const raw = (document.getElementById('deploymentIdInput').value || '').trim();
+      const cleanId = extractDeploymentId_(raw);
+      if (!cleanId) {
+        toast('Deployment ID atau URL /exec tidak valid.', 'error');
+        return;
+      }
+      openConfirm(`Simpan Deployment ID Github (${cleanId}) dan muat ulang koneksi API?`, () => {
+        try { localStorage.setItem(DEPLOYMENT_ID_KEY, cleanId); } catch (_) {}
+        STATE.loadedTabs = {};
+        syncDeploymentUi_();
+        toast('Deployment ID Github disimpan.', 'success');
+        loadBootstrap(false);
+      });
+    }
+
+    function resetDeploymentId() {
+      openConfirm('Kembalikan Deployment ID Github ke bawaan kode?', () => {
+        try { localStorage.removeItem(DEPLOYMENT_ID_KEY); } catch (_) {}
+        STATE.loadedTabs = {};
+        syncDeploymentUi_();
+        toast('Deployment ID dikembalikan ke default.', 'info');
+        loadBootstrap(false);
+      });
+    }
+
+    function installPwaApp() {
+      if (!deferredPwaPrompt) {
+        toast('Gunakan menu browser (Add to Home Screen / Install) jika tombol tidak muncul.', 'info');
+        return;
+      }
+      deferredPwaPrompt.prompt();
+      deferredPwaPrompt.userChoice.then(() => {
+        deferredPwaPrompt = null;
+        document.getElementById('installPwaBtn').classList.add('hidden');
+      });
+    }
+
+    function mergeCatalog_(catalog) {
+      const base = Array.isArray(catalog) ? catalog : [];
+      const seen = new Set(base.map(x => String((x && x.key) || '').trim()));
+      const out = base.slice();
+      EXTRA_CATALOG_ITEMS.forEach(item => {
+        if (!seen.has(item.key)) {
+          seen.add(item.key);
+          out.push(item);
+        }
+      });
+      return out;
+    }
+
     const STATE = {
-      token: '', deviceId: '', user: null, catalog: [], users: [],
+      token: '', deviceId: '', user: null, catalog: mergeCatalog_([]), users: [],
       data: { pantries: {}, masterAmenities: [], stockInventory: [], mainInventory: [], rooms: [] },
       activeTab: 'room_list',
       activeDate: '2026-12-30',
@@ -573,7 +686,8 @@
         return;
       }
 
-      if (!API_BASE_URL || API_BASE_URL.includes('GANTI_DEPLOYMENT_ID')) {
+      const apiBaseUrl = getApiBaseUrl_();
+      if (!apiBaseUrl || apiBaseUrl.includes('GANTI_DEPLOYMENT_ID')) {
         const m = 'API_BASE_URL belum diisi dengan URL /exec Apps Script.';
         if (onErr) onErr(m); else toast(m, 'error');
         return;
@@ -583,9 +697,9 @@
       const token = (fn === 'hkLogin') ? '' : (callArgs[0] || STATE.token || '');
 
       const req = readOnlyFns.includes(fn)
-        ? fetch(`${API_BASE_URL}?api=1&action=${encodeURIComponent(fn)}&token=${encodeURIComponent(token)}&payload=${encodeURIComponent(JSON.stringify(callArgs))}`)
+        ? fetch(`${apiBaseUrl}?api=1&action=${encodeURIComponent(fn)}&token=${encodeURIComponent(token)}&payload=${encodeURIComponent(JSON.stringify(callArgs))}`)
             .then(r => r.json())
-        : fetch(API_BASE_URL, {
+        : fetch(apiBaseUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: fn, token, args: callArgs })
@@ -659,6 +773,8 @@
       document.documentElement.style.setProperty('--hk-primary', p[0]);
       document.documentElement.style.setProperty('--hk-dark', p[1]);
       document.documentElement.style.setProperty('--hk-bg', p[2]);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute('content', p[0]);
       document.querySelectorAll('[data-theme]').forEach(btn => btn.classList.toggle('is-selected', btn.dataset.theme === name));
       try { localStorage.setItem(THEME_KEY, name); } catch (_) {}
     }
@@ -699,6 +815,7 @@
           document.getElementById('userBadge').textContent = 'Guest';
           document.getElementById('changePassBtn').classList.add('hidden');
           document.getElementById('authBtn').textContent = 'Login';
+          applySettingsPermissions_(null);
           showLogin(true, '');
         });
       });
@@ -771,7 +888,7 @@
           return;
         }
         STATE.user = res.user;
-        STATE.catalog = res.catalog || [];
+        STATE.catalog = mergeCatalog_(res.catalog || []);
         if (res.activeDate) STATE.activeDate = res.activeDate;
         updateAmenitiesDateBanner_();
         STATE.data.kpi = res.kpi;
@@ -789,6 +906,7 @@
         document.getElementById('btnSrc1').textContent = cfg.label_Dksrc1 || 'Manual FO';
         document.getElementById('btnSrc2').textContent = cfg.label_Dksrc2 || 'WebApp FO';
         syncConfigSelectedUi();
+        syncDeploymentUi_();
 
         const srcLabel = cfg['label_' + STATE.activeSource] || STATE.activeSource;
         if (!res.authenticated) {
@@ -797,6 +915,7 @@
           document.getElementById('changePassBtn').classList.add('hidden');
           document.getElementById('authBtn').textContent = 'Login';
           document.getElementById('headerMeta').innerHTML = formatHeaderMeta_(res.serverTime, 'Silakan Login');
+          applySettingsPermissions_(null);
           showLogin(true, res.sessionExpired ? 'Sesi berakhir, silakan login ulang.' : '');
           return;
         }
@@ -1104,7 +1223,6 @@
       const pRows = (STATE.data && STATE.data.pantries && STATE.data.pantries[STATE.activePantry]) || [];
       const rowMap = new Map(pRows.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), r]));
       const satMap = getSatuanMap_();
-      const dateBanner = formatTodayBanner_(STATE.activeDate);
 
       setModalHeader_(`Check Stock Amenities — Pantry ${STATE.activePantry}`, '');
       document.getElementById('formModalBody').innerHTML = `
@@ -1157,7 +1275,6 @@
       const rowMap = new Map(pRows.map(r => [String(r['Nama Item'] || '').trim().toLowerCase(), r]));
       const satMap = getSatuanMap_();
       const names = getDynamicItemNames_();
-      const dateBanner = formatTodayBanner_(STATE.activeDate);
 
       setModalHeader_(`Update Stock Amenities — Pantry ${STATE.activePantry}`, 'Boleh melebihi stok tersedia');
       document.getElementById('formModalBody').innerHTML = `
@@ -1578,7 +1695,7 @@
     function renderAccessMatrix(selected) {
       const sel = new Set(selected || []);
       const grouped = {};
-      (STATE.catalog || []).forEach(c => { grouped[c.tab] = grouped[c.tab] || []; grouped[c.tab].push(c); });
+      mergeCatalog_(STATE.catalog || []).forEach(c => { grouped[c.tab] = grouped[c.tab] || []; grouped[c.tab].push(c); });
       document.getElementById('accessMatrix').innerHTML = Object.keys(grouped).map(tab => `
         <div class="bg-slate-50 p-2.5 rounded-xl border space-y-1">
           <div class="text-[11px] font-extrabold">${tab}</div>
@@ -1589,7 +1706,7 @@
 
     function getCatalogLabelMap_() {
       const map = new Map();
-      (STATE.catalog || []).forEach(c => {
+      mergeCatalog_(STATE.catalog || []).forEach(c => {
         if (c && c.key) map.set(String(c.key).trim(), String(c.label || c.key).trim());
       });
       return map;
@@ -1623,6 +1740,13 @@
       const canManageUsers = isAdmin || hasWildcard || acc.has('settings.users') || acc.has('settings.write');
       const canViewSource = isAdmin || hasWildcard || acc.has('settings.write') || acc.has('settings.source');
       const canEditSource = isAdmin || hasWildcard || acc.has('settings.write');
+      const canEditDeployment = !isAppsScriptEnv_() && (isAdmin || hasWildcard || acc.has('settings.deployment'));
+
+      const depCard = document.getElementById('deploymentIdCard');
+      if (depCard) {
+        depCard.classList.toggle('hidden', !canEditDeployment);
+        syncDeploymentUi_();
+      }
 
       document.getElementById('adminUserPanel').classList.toggle('hidden', !canManageUsers);
 
@@ -1641,6 +1765,7 @@
       gs('listUsers', [STATE.token], res => {
         if (!res || !res.success) return;
         STATE.users = res.users || [];
+        if (res.catalog) STATE.catalog = mergeCatalog_(res.catalog);
         const badge = document.getElementById('usersCountBadge');
         if (badge) badge.textContent = `${STATE.users.length} user`;
         document.getElementById('usersTableBody').innerHTML = STATE.users.map(u => `
@@ -1756,11 +1881,31 @@
       });
     }
 
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      const btn = document.getElementById('installPwaBtn');
+      if (btn) btn.classList.add('hidden');
+      toast('Aplikasi House Keeping berhasil di-install.', 'success');
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
+      if (!isAppsScriptEnv_() && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
       try { STATE.deviceId = localStorage.getItem(DEVICE_KEY) || ('HK-' + Math.random().toString(36).slice(2, 8).toUpperCase()); localStorage.setItem(DEVICE_KEY, STATE.deviceId); } catch (_) {}
       let savedTheme = 'ocean';
       try { savedTheme = localStorage.getItem(THEME_KEY) || 'ocean'; } catch (_) {}
       setTheme(savedTheme);
+      syncDeploymentUi_();
+      renderAccessMatrix([]);
       try { STATE.token = localStorage.getItem(TOKEN_KEY) || ''; } catch (_) {}
       updateAmenitiesDateBanner_();
       const now = new Date();
