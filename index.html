@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>House Keeping Dashboard v2.5.5</title>
+  <title>House Keeping Dashboard v2.5.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root { --hk-bg: #F4F7FA; --hk-primary: #14569A; --hk-dark: #0D427B; }
@@ -67,7 +68,7 @@
   <div id="loginModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
       <div class="px-5 py-4 text-white" style="background: var(--hk-primary)">
-        <h2 class="text-base font-extrabold">House Keeping Login <span class="text-xs font-semibold opacity-90">v2.5.5</span></h2>
+        <h2 class="text-base font-extrabold">House Keeping Login <span class="text-xs font-semibold opacity-90">v2.5.7</span></h2>
         <p class="text-xs text-blue-100">Sesi tersimpan otomatis (tidak logout saat refresh)</p>
       </div>
       <form onsubmit="submitLogin(event)" class="p-5 space-y-3">
@@ -86,8 +87,8 @@
         <div class="w-9 h-9 rounded-xl text-white font-extrabold flex items-center justify-center" style="background: var(--hk-primary)">HK</div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-extrabold">House Keeping</h1>
-            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-[#14569A] border border-blue-200">v2.5.5</span>
+            <h1 class="text-sm sm:text-base font-extrabold">House Keeping Web App</h1>
+            <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-[#14569A] border border-blue-200">v2.5.7</span>
           </div>
           <p id="headerMeta" class="text-xs font-semibold text-slate-700 mt-0.5">Memuat...</p>
         </div>
@@ -241,20 +242,83 @@
             <option value="harian">Harian</option><option value="mingguan">Mingguan</option><option value="bulanan">Bulanan</option>
           </select>
         </div>
-        <div><label class="block text-[11px] font-bold">Dari</label><input type="date" id="rkStart" class="px-3 py-1.5 text-xs rounded-xl border" /></div>
-        <div><label class="block text-[11px] font-bold">Sampai</label><input type="date" id="rkEnd" class="px-3 py-1.5 text-xs rounded-xl border" /></div>
+        <div>
+          <label class="block text-[11px] font-bold">Dari</label>
+          <input type="date" id="rkStart" class="px-3 py-1.5 text-xs rounded-xl border" />
+          <div id="rkStartLabel" class="text-[10px] font-semibold text-slate-500 mt-0.5"></div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold">Sampai</label>
+          <input type="date" id="rkEnd" class="px-3 py-1.5 text-xs rounded-xl border" />
+          <div id="rkEndLabel" class="text-[10px] font-semibold text-slate-500 mt-0.5"></div>
+        </div>
         <button onclick="loadRekap()" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background: var(--hk-primary)">Terapkan</button>
         <button onclick="exportRekapCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Export Excel (CSV)</button>
         <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Export PDF</button>
       </div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-white rounded-2xl p-4 border overflow-x-auto shadow-sm">
-          <h3 class="text-xs font-extrabold mb-2">Amenities Keluar (Refill Pantry)</h3>
-          <table class="w-full text-xs"><thead class="bg-emerald-50 text-emerald-950"><tr><th class="p-2">Tanggal</th><th class="p-2">Pantry</th><th class="p-2">Item</th><th class="p-2">Masuk</th></tr></thead><tbody id="rekapOutBody" class="divide-y"></tbody></table>
+
+      <!-- View Controls -->
+      <div class="bg-white rounded-2xl px-4 py-2.5 border flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input id="rkOnlyPositive" type="checkbox" checked onchange="renderRekapAll()" class="rounded" />
+          <span>Hanya tampilkan item &gt; 0</span>
+        </label>
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border gap-1">
+          <button onclick="setRekapView('table')" id="rkBtnTable" class="px-3 py-1 rounded-lg text-xs font-bold bg-white shadow">Tabel Wide</button>
+          <button onclick="setRekapView('summary')" id="rkBtnSummary" class="px-3 py-1 rounded-lg text-xs font-bold">Ringkasan Per Item</button>
         </div>
-        <div class="bg-white rounded-2xl p-4 border overflow-x-auto shadow-sm">
-          <h3 class="text-xs font-extrabold mb-2">Stock Masuk (Stock Inventory)</h3>
-          <table class="w-full text-xs"><thead class="bg-sky-50 text-sky-950"><tr><th class="p-2">Tanggal</th><th class="p-2">Item</th><th class="p-2">Masuk</th><th class="p-2">Sesudah</th></tr></thead><tbody id="rekapInBody" class="divide-y"></tbody></table>
+      </div>
+
+      <!-- Tabel Wide Mode -->
+      <div id="rekapTableMode" class="space-y-4">
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-emerald-950">Refill Pantry</h3>
+            <span id="rekapRefillMeta" class="text-[11px] font-semibold text-slate-500">0 baris</span>
+          </div>
+          <div class="overflow-x-auto border rounded-xl">
+            <table id="rekapRefillTable" class="w-full text-xs whitespace-nowrap"></table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-sky-950">Stock Masuk</h3>
+            <span id="rekapStockMeta" class="text-[11px] font-semibold text-slate-500">0 baris</span>
+          </div>
+          <div class="overflow-x-auto border rounded-xl">
+            <table id="rekapStockTable" class="w-full text-xs whitespace-nowrap"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile/Tablet Summary Mode -->
+      <div id="rekapSummaryMode" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <h3 class="text-xs font-extrabold text-emerald-950">Refill Pantry (Per Item)</h3>
+          <div id="rekapRefillCards" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <h3 class="text-xs font-extrabold text-sky-950">Stock Masuk (Per Item)</h3>
+          <div id="rekapStockCards" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Stacked Chart + Trend Line Below Tables -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-emerald-950">Grafik Refill Pantry (Stacked + Trend Line)</h3>
+            <span class="text-[10px] font-semibold text-slate-500">Per Tanggal</span>
+          </div>
+          <div class="h-64"><canvas id="rekapRefillChart"></canvas></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-sky-950">Grafik Stock Masuk (Stacked + Trend Line)</h3>
+            <span class="text-[10px] font-semibold text-slate-500">Per Tanggal</span>
+          </div>
+          <div class="h-64"><canvas id="rekapStockChart"></canvas></div>
         </div>
       </div>
     </section>
@@ -264,7 +328,7 @@
       <div class="bg-white rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-2 shadow-sm">
         <div>
           <h3 class="text-sm font-extrabold">Tema Tampilan</h3>
-          <p class="text-[11px] text-slate-500">Versi Aplikasi: <b>v2.5.5</b></p>
+          <p class="text-[11px] text-slate-500">Versi Aplikasi: <b>v2.5.7</b></p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button onclick="setTheme('ocean')" data-theme="ocean" class="cfg-btn px-3 py-1.5 rounded-xl border text-xs font-bold bg-white">Ocean Blue</button>
@@ -326,7 +390,7 @@
   </main>
 
   <footer class="border-t bg-white py-2.5 px-4 text-[11px] text-slate-500 flex justify-between max-w-[1440px] w-full mx-auto">
-    <span>House Keeping • v2.5.5</span>
+    <span>House Keeping Web App • v2.5.7</span>
     <span>Backup 06:05 WIB • Reset 06:10 WIB</span>
   </footer>
 
@@ -363,13 +427,13 @@
   <div id="toastWrap" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2"></div>
 
   <script>
-    const APP_VERSION = 'v2.5.5';
+    const APP_VERSION = 'v2.5.7';
     const API_BASE_URL = 'https://script.google.com/macros/s/AKfycbypXFvMYHK_E75Lso4nNMPU2VUBSCFh1S-9vvNDews6WThYddOj2EYfYSN6N01Ot8HP/exec';
     const PANTRIES = ['Timur 1', 'Timur 2', 'Barat 1', 'Barat 3', 'Selatan 1', 'Selatan 2'];
     const TOKEN_KEY = 'hk_session_token_v2';
     const DEVICE_KEY = 'hk_device_id_v2';
     const THEME_KEY = 'hk_theme_v2';
-    const SNAPSHOT_KEY = 'hk_snapshot_v255';
+    const SNAPSHOT_KEY = 'hk_snapshot_v257';
 
     const STATE = {
       token: '', deviceId: '', user: null, catalog: [], users: [],
@@ -379,23 +443,39 @@
       loadedTabs: {},
       roomFilter: 'ALL', roomView: 'compact',
       activePantry: 'Timur 1', activeSource: 'Dksrc1', syncInterval: 2,
-      activeTheme: 'ocean', syncTimer: null, rekapCache: { pantryOut: [], stockIn: [] }
+      activeTheme: 'ocean', syncTimer: null, rekapView: 'table',
+      rekapCache: {
+        refillMatrix: { items: [], rows: [], totals: {}, totalQty: 0 },
+        stockInMatrix: { items: [], rows: [], totals: {}, totalQty: 0 }
+      }
     };
 
     function isAppsScriptEnv_() {
       return typeof google !== 'undefined' && google.script && typeof google.script.run === 'object';
     }
 
-    function formatTodayBanner_(dateKey) {
+    const MONTHS_SHORT_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function formatDateShort_(dateKey) {
       const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      if (m) {
-        const day = Number(m[3]);
-        const mon = months[Math.max(0, Math.min(11, Number(m[2]) - 1))];
-        const yr = m[1];
-        return `Tanggal hari ini, ${day} ${mon} ${yr}`;
-      }
-      return 'Tanggal hari ini, 30 December 2026';
+      if (!m) return String(dateKey || '');
+      const day = ('0' + Number(m[3])).slice(-2);
+      const mon = MONTHS_SHORT_[Math.max(0, Math.min(11, Number(m[2]) - 1))];
+      return `${day} ${mon} ${m[1]}`;
+    }
+
+    function formatTodayBanner_(dateKey) {
+      const formatted = formatDateShort_(dateKey);
+      return formatted ? `Tanggal hari ini, ${formatted}` : 'Tanggal hari ini, 30 Dec 2026';
+    }
+
+    function syncRekapDateLabels_() {
+      const s = document.getElementById('rkStart');
+      const e = document.getElementById('rkEnd');
+      const sl = document.getElementById('rkStartLabel');
+      const el = document.getElementById('rkEndLabel');
+      if (s && sl) sl.textContent = s.value ? formatDateShort_(s.value) : '';
+      if (e && el) el.textContent = e.value ? formatDateShort_(e.value) : '';
     }
 
     function updateAmenitiesDateBanner_() {
@@ -1201,25 +1281,234 @@
     function openFormModal() { const m = document.getElementById('formModal'); m.classList.remove('hidden'); m.classList.add('flex'); }
     function closeFormModal() { const m = document.getElementById('formModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
 
+    const REKAP_CHARTS_ = { refill: null, stock: null };
+    const CHART_PALETTE_ = ['#059669', '#0284C7', '#D97706', '#7C3AED', '#E11D48', '#0D9488', '#4F46E5', '#CA8A04', '#DB2777', '#2563EB'];
+
+    function setRekapView(v) {
+      STATE.rekapView = v;
+      document.getElementById('rekapTableMode').classList.toggle('hidden', v !== 'table');
+      document.getElementById('rekapSummaryMode').classList.toggle('hidden', v !== 'summary');
+      document.getElementById('rkBtnTable').classList.toggle('bg-white', v === 'table');
+      document.getElementById('rkBtnTable').classList.toggle('shadow', v === 'table');
+      document.getElementById('rkBtnSummary').classList.toggle('bg-white', v === 'summary');
+      document.getElementById('rkBtnSummary').classList.toggle('shadow', v === 'summary');
+    }
+
     function loadRekap() {
+      syncRekapDateLabels_();
       setSpinning(true);
       gs('getRekapData', [STATE.token, document.getElementById('rkStart').value, document.getElementById('rkEnd').value, document.getElementById('rkMode').value], res => {
         setSpinning(false);
-        if (!res || !res.success) return;
-        STATE.rekapCache = res;
-        document.getElementById('rekapOutBody').innerHTML = (res.pantryOut || []).map(r => `<tr><td class="p-2">${r['Tanggal Post']||''}</td><td class="p-2">${r['Pantry']||''}</td><td class="p-2">${r['Nama Item']||''}</td><td class="p-2 text-center font-bold">${r['Item Masuk']||0}</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-slate-400">Kosong</td></tr>';
-        document.getElementById('rekapInBody').innerHTML = (res.stockIn || []).map(r => `<tr><td class="p-2">${r['Tanggal']||''}</td><td class="p-2">${r['Item']||''}</td><td class="p-2 text-center font-bold">${r['Stock Masuk']||0}</td><td class="p-2 text-center">${r['Stock Terbaru']||0}</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-slate-400">Kosong</td></tr>';
+        if (!res || !res.success) return toast((res && res.message) || 'Gagal memuat rekap', 'error');
+        STATE.rekapCache = {
+          refillMatrix: res.refillMatrix || { items: [], rows: [], totals: {}, totalQty: 0 },
+          stockInMatrix: res.stockInMatrix || { items: [], rows: [], totals: {}, totalQty: 0 }
+        };
+        renderRekapAll();
+      }, err => { setSpinning(false); toast(err, 'error'); });
+    }
+
+    function filterMatrixByPositive_(matrix, onlyPos) {
+      const items = matrix.items || [];
+      const rows = matrix.rows || [];
+      const totals = matrix.totals || {};
+      if (!onlyPos) return { items, rows, totals };
+
+      const activeItems = items.filter(it => Number(totals[it.key] || 0) > 0);
+      const filteredRows = rows.filter(r => activeItems.some(it => Number((r.values || {})[it.key] || 0) > 0));
+      return { items: activeItems, rows: filteredRows, totals };
+    }
+
+    function renderMatrixTable_(tableEl, matrix, includePantry, accentClass) {
+      const items = matrix.items || [];
+      const rows = matrix.rows || [];
+      const totals = matrix.totals || {};
+
+      if (!items.length || !rows.length) {
+        tableEl.innerHTML = '<tbody><tr><td class="p-4 text-center text-slate-400">Kosong pada rentang tanggal ini</td></tr></tbody>';
+        return;
+      }
+
+      const headCols = [
+        '<th class="p-2 text-left sticky left-0 z-20 bg-slate-900 text-white">Tanggal</th>',
+        includePantry ? '<th class="p-2 text-left bg-slate-800 text-white">Pantry</th>' : '',
+        ...items.map(it => `<th class="p-2 text-right ${accentClass}">${it.name}</th>`)
+      ].join('');
+
+      const bodyHtml = rows.map(r => {
+        const vals = r.values || {};
+        const cells = items.map(it => {
+          const v = Number(vals[it.key] || 0);
+          return `<td class="p-2 text-right ${v > 0 ? 'font-bold text-slate-900' : 'text-slate-300'}">${v || '-'}</td>`;
+        }).join('');
+        return `
+          <tr class="hover:bg-slate-50/80">
+            <td class="p-2 font-bold sticky left-0 z-10 bg-white border-r">${formatDateShort_(r.tanggal)}</td>
+            ${includePantry ? `<td class="p-2 font-semibold">${r.pantry || '-'}</td>` : ''}
+            ${cells}
+          </tr>`;
+      }).join('');
+
+      const footCols = [
+        '<td class="p-2.5 font-extrabold sticky left-0 z-20 bg-emerald-700 text-white">TOTAL</td>',
+        includePantry ? '<td class="p-2.5 font-extrabold bg-emerald-700 text-white"></td>' : '',
+        ...items.map(it => `<td class="p-2.5 text-right font-extrabold bg-emerald-700 text-white">${Number(totals[it.key] || 0)}</td>`)
+      ].join('');
+
+      tableEl.innerHTML = `
+        <thead><tr>${headCols}</tr></thead>
+        <tbody class="divide-y">${bodyHtml}</tbody>
+        <tfoot><tr>${footCols}</tr></tfoot>
+      `;
+    }
+
+    function renderMatrixCards_(containerEl, matrix) {
+      const items = (matrix.items || [])
+        .map(it => ({ name: it.name, total: Number((matrix.totals || {})[it.key] || 0) }))
+        .sort((a, b) => b.total - a.total);
+
+      if (!items.length) {
+        containerEl.innerHTML = '<div class="col-span-full p-4 text-center text-xs text-slate-400">Kosong</div>';
+        return;
+      }
+
+      containerEl.innerHTML = items.map(it => `
+        <div class="rounded-xl border p-2.5 bg-slate-50/70 flex flex-col justify-between">
+          <div class="text-[11px] font-bold text-slate-600 truncate">${it.name}</div>
+          <div class="text-base font-extrabold text-slate-900 mt-1">${it.total}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderStackedTrendChart_(chartKey, canvasId, matrix, trendColor) {
+      if (typeof Chart === 'undefined') return;
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+
+      if (REKAP_CHARTS_[chartKey]) {
+        REKAP_CHARTS_[chartKey].destroy();
+        REKAP_CHARTS_[chartKey] = null;
+      }
+
+      const items = matrix.items || [];
+      const rows = matrix.rows || [];
+      if (!items.length || !rows.length) return;
+
+      const dateMap = new Map();
+      rows.forEach(r => {
+        const dKey = r.tanggal || '-';
+        if (!dateMap.has(dKey)) {
+          const obj = {};
+          items.forEach(it => { obj[it.key] = 0; });
+          dateMap.set(dKey, obj);
+        }
+        const cur = dateMap.get(dKey);
+        items.forEach(it => {
+          cur[it.key] += Number((r.values || {})[it.key] || 0);
+        });
+      });
+
+      const labels = Array.from(dateMap.keys()).sort();
+      const datasets = items.map((it, idx) => ({
+        type: 'bar',
+        label: it.name,
+        data: labels.map(d => dateMap.get(d)[it.key] || 0),
+        backgroundColor: CHART_PALETTE_[idx % CHART_PALETTE_.length],
+        stack: 'stack0',
+        borderRadius: 2
+      }));
+
+      const trendData = labels.map(d => {
+        const obj = dateMap.get(d);
+        return items.reduce((sum, it) => sum + Number(obj[it.key] || 0), 0);
+      });
+
+      datasets.push({
+        type: 'line',
+        label: 'Trend',
+        data: trendData,
+        borderColor: trendColor,
+        backgroundColor: trendColor,
+        borderWidth: 2.5,
+        tension: 0.25,
+        pointRadius: 3,
+        fill: false
+      });
+
+      REKAP_CHARTS_[chartKey] = new Chart(canvas.getContext('2d'), {
+        data: {
+          labels: labels.map(d => formatDateShort_(d)),
+          datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: {
+            x: { stacked: true, ticks: { font: { size: 10 } } },
+            y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 } } }
+          }
+        }
       });
     }
 
+    function renderRekapAll() {
+      const onlyPos = Boolean(document.getElementById('rkOnlyPositive') && document.getElementById('rkOnlyPositive').checked);
+      const refM = filterMatrixByPositive_(STATE.rekapCache.refillMatrix, onlyPos);
+      const stkM = filterMatrixByPositive_(STATE.rekapCache.stockInMatrix, onlyPos);
+
+      document.getElementById('rekapRefillMeta').textContent = `${(refM.rows || []).length} baris • ${(refM.items || []).length} item`;
+      document.getElementById('rekapStockMeta').textContent = `${(stkM.rows || []).length} baris • ${(stkM.items || []).length} item`;
+
+      renderMatrixTable_(document.getElementById('rekapRefillTable'), refM, true, 'bg-emerald-50 text-emerald-950');
+      renderMatrixTable_(document.getElementById('rekapStockTable'), stkM, false, 'bg-sky-50 text-sky-950');
+
+      renderMatrixCards_(document.getElementById('rekapRefillCards'), refM);
+      renderMatrixCards_(document.getElementById('rekapStockCards'), stkM);
+
+      renderStackedTrendChart_('refill', 'rekapRefillChart', refM, '#064E3B');
+      renderStackedTrendChart_('stock', 'rekapStockChart', stkM, '#0C4A6E');
+    }
+
     function exportRekapCsv() {
-      const rows = (STATE.rekapCache.pantryOut || []).map(r => [r['Tanggal Post'], r['Pantry'], r['Nama Item'], r['Item Masuk']]);
-      const csv = [['Tanggal', 'Pantry', 'Item', 'Masuk'], ...rows].map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const lines = [];
+      const pushMatrix = (title, matrix, includePantry) => {
+        lines.push([title]);
+        const items = matrix.items || [];
+        const header = ['Tanggal', ...(includePantry ? ['Pantry'] : []), ...items.map(i => i.name)];
+        lines.push(header);
+        (matrix.rows || []).forEach(r => {
+          lines.push([
+            formatDateShort_(r.tanggal),
+            ...(includePantry ? [r.pantry] : []),
+            ...items.map(i => Number((r.values || {})[i.key] || 0))
+          ]);
+        });
+        lines.push([
+          'TOTAL',
+          ...(includePantry ? [''] : []),
+          ...items.map(i => Number((matrix.totals || {})[i.key] || 0))
+        ]);
+        lines.push([]);
+      };
+
+      pushMatrix('REFILL PANTRY', STATE.rekapCache.refillMatrix, true);
+      pushMatrix('STOCK MASUK', STATE.rekapCache.stockInMatrix, false);
+
+      const csv = lines.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `Rekap_HK_${todayIso_()}.csv`; a.click(); URL.revokeObjectURL(url);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Rekap_HK_Matrix_${todayIso_()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
-    function todayIso_() { return new Date().toISOString().slice(0, 10); }
+    function todayIso_() {
+      const d = new Date();
+      return `${d.getFullYear()}-${('0' + (d.getMonth() + 1)).slice(-2)}-${('0' + d.getDate()).slice(-2)}`;
+    }
 
     function selectSource(src) {
       openConfirm(`Ganti source aktif ke ${src}?`, () => {
@@ -1314,8 +1603,17 @@
       try { STATE.token = localStorage.getItem(TOKEN_KEY) || ''; } catch (_) {}
       updateAmenitiesDateBanner_();
       const now = new Date();
-      document.getElementById('rkStart').value = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      document.getElementById('rkEnd').value = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+      const pad2 = n => ('0' + n).slice(-2);
+      const y = now.getFullYear();
+      const m = now.getMonth();
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      const rkStartEl = document.getElementById('rkStart');
+      const rkEndEl = document.getElementById('rkEnd');
+      rkStartEl.value = `${y}-${pad2(m + 1)}-01`;
+      rkEndEl.value = `${y}-${pad2(m + 1)}-${pad2(lastDay)}`;
+      rkStartEl.addEventListener('change', syncRekapDateLabels_);
+      rkEndEl.addEventListener('change', syncRekapDateLabels_);
+      syncRekapDateLabels_();
 
       const hasSnap = loadSnapshot_();
       loadBootstrap(hasSnap);
